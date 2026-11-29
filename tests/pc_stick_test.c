@@ -40,9 +40,27 @@ int main(void)
     /* Directions survive: 30 degrees off the X axis stays 30 degrees. */
     map((int)(20000 * cosf(0.5236f)), (int)(20000 * sinf(0.5236f)), 0.05f, &gx, &gy);
     CHECK(fabsf(atan2f(gy, gx) - 0.5236f) < 0.01f);
-    /* A full diagonal still gives full speed on both axes, as the original. */
-    map(23170, 23170, 0.10f, &gx, &gy); CHECK(gx > 0.999f && gy > 0.999f);
-    map(-32768, -32768, 0.20f, &gx, &gy); CHECK(gx < -0.999f && gy < -0.999f);
+    /* Issue #5: a circle on the stick must stay a circle (no square stretch),
+     * at full and partial deflection, for every choice. */
+    for (int c = 1; c < PC_STICK_CHOICES; ++c)
+        for (float radius = 0.4f; radius <= 1.0f; radius += 0.3f) {
+            float lo = 2, hi = 0, dz = c * 0.05f;
+            for (int i = 0; i < 360; i += 5) {
+                float t = i * 0.0174533f;
+                map((int)(32767 * radius * cosf(t)), (int)(32767 * radius * sinf(t)), dz, &gx, &gy);
+                float m = sqrtf(gx * gx + gy * gy);
+                if (m < lo) lo = m;
+                if (m > hi) hi = m;
+                CHECK(fabsf(atan2f(gy, gx) - atan2f(sinf(t), cosf(t))) < 0.01f ||
+                      fabsf(fabsf(atan2f(gy, gx) - atan2f(sinf(t), cosf(t))) - 6.2831853f) < 0.01f);
+            }
+            CHECK(hi - lo < 0.01f && fabsf(hi - (radius - dz) / (1 - dz)) < 0.01f);
+        }
+    /* A full diagonal on a round-gated pad: on the circle, and faster per axis
+     * than the original's 0.52 there. A square-gated corner stays on it too. */
+    CHECK(fabsf(axis(23170) - 0.5165f) < 0.001f);
+    map(23170, 23170, 0.10f, &gx, &gy); CHECK(fabsf(gx - 0.7071f) < 0.002f && fabsf(gy - 0.7071f) < 0.002f);
+    map(-32768, -32768, 0.20f, &gx, &gy); CHECK(fabsf(gx + 0.7071f) < 0.002f && fabsf(gy + 0.7071f) < 0.002f);
     map(32767, 0, 0.05f, &gx, &gy); CHECK(gx == 1 && gy == 0);
     /* Monotonic along an axis, for every choice. */
     for (int c = 1; c < PC_STICK_CHOICES; ++c) {

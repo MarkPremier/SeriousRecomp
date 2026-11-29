@@ -8,10 +8,9 @@
  *      "DeadZone: 0.2", applied at 0x45ABB as v2 = clamp((v1 - 0.2) / 0.8).
  * Nothing moves until |raw| > 8000 + 0.2 * 24767 = 12953.4.
  *
- * Modern choices apply a round deadzone to the host stick, stretch the
- * remaining circle to the game's square (a full diagonal still gives 1 on both
- * axes, as on the original), then emit the raw value whose v2 is exactly the
- * wanted deflection. Original leaves the stick untouched. */
+ * Modern choices apply a round deadzone to the host stick, keep the response
+ * round (a stick circle stays a circle), then emit the raw value whose v2 is
+ * exactly the wanted deflection. Original leaves the stick untouched. */
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -53,9 +52,10 @@ void pc_stick_map(short *x, short *y, float deadzone)
     }
     r = (mag - deadzone) / (1 - deadzone);
     if (r > 1) r = 1;
-    nx /= mag;
-    ny /= mag;
-    k = r / (fabsf(nx) > fabsf(ny) ? fabsf(nx) : fabsf(ny));
+    /* Keep the circle round: a stick circle must turn the view in a circle
+     * (issue #5). A full diagonal (about 23170, 23170 on a round-gated pad)
+     * gives 0.71 per axis, already more than the original's 0.52 there. */
+    k = r / mag;
     *x = to_guest(nx * k);
     *y = to_guest(ny * k);
 }

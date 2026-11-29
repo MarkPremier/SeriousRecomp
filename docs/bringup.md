@@ -2667,3 +2667,20 @@ the smooth start, linear scale, preserved diagonal directions, full diagonal
 speed, monotonic response and INI labels. The user tested 10% with a
 controller and reported that it feels good; the log shows the choice and the
 host pad on port 0.
+
+## 2026-11-29: keep the modern stick response round (issue #5)
+
+The reporter found that tracing a circle with the right stick still turned
+the view in a square. The 11-22 mapping stretched the stick circle to the
+game's square so a full diagonal reached 1 on both axes; partial diagonals
+were up to 41% stronger than cardinals. Modern choices now keep the response
+round (`k = r / |v|`). A round-gated pad's full diagonal (about 23170, 23170)
+gives 0.71 per axis, more than the original's 0.52 there.
+
+The game also turns at different rates: `ctl_fButtonRotationSpeedH` is 200
+and `ctl_fButtonRotationSpeedP` is 100 deg/s (XBE defaults at `0x407B34` and
+`0x407B38`), so a stick circle traces a smooth 2:1 oval. That is original
+tuning and is unchanged. `pc_stick_test` now traces stick circles at several
+radii for every choice and requires a round result within 1% with
+directions preserved. All 16 CTests pass. The user repeated the doorway test
+at 10% and reported that the circle is better.

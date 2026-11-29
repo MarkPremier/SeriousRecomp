@@ -379,7 +379,8 @@ Delete or right-click clears a binding. Escape/B cancels or returns. The page
 scrolls with the selection or mouse wheel; its rows and Back button accept clicks.
 Mouse speed (1–10), invert Y, Stick deadzone and Restore defaults are on the
 same page. Stick deadzone is Original (the game's own, about 40% per axis) or a
-round 5%, 10%, 15% or 20% deadzone; full diagonals keep their original speed.
+round 5%, 10%, 15% or 20% deadzone with a round response, so a circle on the
+stick turns the view smoothly (the game turns sideways twice as fast as up/down).
 
 | Action | Default |
 |---|---|
