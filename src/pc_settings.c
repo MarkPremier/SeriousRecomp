@@ -32,6 +32,10 @@ static const char *const frames[] = {"Unlimited", "30", "60", "120", "144", "200
 static const int frame_hz[] = {0, 30, 60, 120, 144, 200, 240, -2};
 static const char *const af[] = {"Game default", "2x", "4x", "8x", "16x"};
 static const char *const aa[] = {"Off", "2x MSAA", "4x MSAA", "8x MSAA"};
+/* What draws the game; read once, when it starts. Direct3D 11 is also what the
+ * runtime falls back to when the chosen one cannot start. */
+static const char *const renderers[] = {"DirectX 12", "DirectX 11", "Vulkan"};
+static const char *const renderer_names[] = {"d3d12", "d3d11", "vulkan"};
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 static const struct {
     const char *key, *label;
@@ -45,8 +49,10 @@ static const struct {
         {"frame_limit", "Frame limit", frames, COUNT(frames), 0},
         {"anisotropy", "Anisotropic filtering", af, COUNT(af), 4},
         {"msaa", "Anti-aliasing", aa, COUNT(aa), 0},
+        {"renderer", "Renderer", renderers, COUNT(renderers), 0},
 };
 static int choices[PC_VIDEO_DEFAULTS], observed_fullscreen;
+static int started_renderer = -1;
 static float custom_scale = -1;
 static int custom_hz = -3;
 static char settings_ini[MAX_PATH];
@@ -99,6 +105,8 @@ void pc_settings_value(int row, char *out, size_t size)
         snprintf(out, size, "%gx scale", custom_scale);
     else if (row == PC_FRAMES && custom_hz >= 0)
         snprintf(out, size, "%d", custom_hz);
+    else if (row == PC_RENDERER && started_renderer >= 0 && choices[row] != started_renderer)
+        snprintf(out, size, "%s (restart)", renderers[choices[row]]);
     else
         snprintf(out, size, "%s", settings[row].values[choices[row]]);
 }
@@ -142,6 +150,7 @@ static void save_settings(void)
     for (int i = 0; i < PC_VIDEO_DEFAULTS; ++i) {
         pc_settings_value(i, value, sizeof value);
         if (i == PC_RESOLUTION && custom_scale >= 0) snprintf(value, sizeof value, "%g", custom_scale);
+        if (i == PC_RENDERER) snprintf(value, sizeof value, "%s", renderers[choices[i]]);
         WritePrivateProfileStringA("pc_settings", settings[i].key, value, settings_ini);
     }
 }
@@ -179,6 +188,13 @@ void pc_settings_load(const char *controls_ini)
             custom_hz = -3;
         } else
             read_hz(env);
+    }
+    if (started_renderer < 0) {
+        env = getenv("RECOMP_RENDERER");
+        for (int i = 0; env && i < COUNT(renderer_names); ++i)
+            if (!_stricmp(env, renderer_names[i])) choices[PC_RENDERER] = i;
+        if (!env || !*env) _putenv_s("RECOMP_RENDERER", renderer_names[choices[PC_RENDERER]]);
+        started_renderer = choices[PC_RENDERER];
     }
     observed_fullscreen = xbox_FramebufferFullscreen();
     for (int i = 0; i < PC_VIDEO_DEFAULTS; ++i) apply_setting(i);

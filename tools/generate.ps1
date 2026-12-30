@@ -1,13 +1,15 @@
 param(
     [string]$Xbe = 'P:\Recomp\SeriousSam\Serious Sam (USA)\default.xbe',
     [string]$Disassembler = 'P:\Recomp\xboxrecomp',
-    [string]$Toolkit = 'P:\Recomp\xboxrecomp_ss',
+    [string]$Toolkit = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'xboxrecomp'),
+    # The Python environment with the pipeline's packages.
+    [string]$Python = 'P:\Recomp\serious_sam\.venv\Scripts\python.exe',
     # Reuse the existing disassembly and analysis; regenerate only the C.
     [switch]$RecompOnly
 )
 $ErrorActionPreference = 'Stop'
 $projectDir = Split-Path $PSScriptRoot -Parent
-$python = Join-Path $projectDir '.venv\Scripts\python.exe'
+$python = $Python
 $analysis = Join-Path $projectDir 'analysis'
 $disasm = Join-Path $projectDir 'disasm_out'
 $gen = Join-Path $projectDir 'src\recomp\gen'

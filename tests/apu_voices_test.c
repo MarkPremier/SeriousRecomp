@@ -24,6 +24,9 @@ void mcpx_apu_ram_copy(uint64_t address, void *destination, uint32_t bytes)
     memcpy(destination, mcpx_apu_ram_address(address, bytes), bytes);
 }
 
+/* The frame thread's; no thread here. */
+void mcpx_apu_wake(MCPXAPUState *d) { (void)d; }
+
 static void setup(MCPXAPUState *d, uint16_t v, unsigned length, int looping)
 {
     memset(ram, 0, sizeof ram);
@@ -191,6 +194,8 @@ int main(void)
 {
     const uint16_t v = 64;
     float bins[NUM_MIXBINS][NUM_SAMPLES_PER_FRAME] = {{0}};
+    /* Exact sums: no millisecond of fade on a stopped or changed voice. */
+    _putenv_s("RECOMP_APU_VOLUME_RAMP", "0");
     MCPXAPUState *d = calloc(1, sizeof *d);
     assert(d);
     g_state = d; mcpx_apu_vp_init(d); mcpx_apu_vp_reset(d);

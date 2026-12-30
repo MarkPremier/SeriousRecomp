@@ -554,7 +554,7 @@ void pc_controls_build_menu(void)
         setting_values[i] = button(settings_page, "", 410, 145 + i * 26.0f, 0.57f);
         if (!setting_rows[i] || !setting_values[i]) return;
     }
-    if (!button(settings_page, "Changes apply immediately", 90, 370, 0.43f) ||
+    if (!button(settings_page, "Changes apply at once; Renderer after a restart", 90, 384, 0.43f) ||
         !button(settings_page, "Arrows: select   Left/Right/A: change   Esc/B: back", 55, 430, 0.38f) ||
         !(settings_back = button(settings_page, "BACK", 510, 397, 0.5f)))
         return;

@@ -38,11 +38,15 @@ endif()
 #   find_package(xboxrecomp REQUIRED)
 #
 # Adjust this path to point to your xboxrecomp clone:
-set(XBOXRECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../xboxrecomp_ss" CACHE PATH
+set(XBOXRECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../xboxrecomp" CACHE PATH
     "Path to the xboxrecomp toolkit root directory")
 
 # Add xboxrecomp as a subdirectory -- this builds all 6 runtime libraries
 # and provides the 'xboxrecomp' umbrella target to link against.
+if(NOT EXISTS "${XBOXRECOMP_DIR}/src/kernel/nv2a_gfx_vulkan.cpp")
+    message(FATAL_ERROR "XBOXRECOMP_DIR (${XBOXRECOMP_DIR}) has no Direct3D 12 and Vulkan renderers: "
+        "it must be the toolkit's sam-native branch.")
+endif()
 add_subdirectory(${XBOXRECOMP_DIR} ${CMAKE_BINARY_DIR}/xboxrecomp)
 
 # ── Recompiled game executable ──────────────────────────────────
@@ -125,6 +129,36 @@ if(MSVC)
         target_compile_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:Release>:/GL>)
         target_link_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:Release>:/LTCG>)
     endif()
+
+    # A build laid out for what the game really runs: build one that counts
+    # (generate), play it, and build again (use).
+    set(RECOMP_PROFILE "" CACHE STRING "Profile-guided Release build: generate, use or nothing")
+    set(RECOMP_PROFILE_DATA "${CMAKE_BINARY_DIR}/serious_sam.pgd" CACHE FILEPATH "Its counts")
+    if(RECOMP_PROFILE AND NOT RECOMP_LTCG)
+        message(FATAL_ERROR "RECOMP_PROFILE needs RECOMP_LTCG")
+    elseif(RECOMP_PROFILE STREQUAL "generate")
+        target_link_options(${PROJECT_NAME} PRIVATE "$<$<CONFIG:Release>:/GENPROFILE:PGD=${RECOMP_PROFILE_DATA}>")
+    elseif(RECOMP_PROFILE STREQUAL "use")
+        target_link_options(${PROJECT_NAME} PRIVATE "$<$<CONFIG:Release>:/USEPROFILE:PGD=${RECOMP_PROFILE_DATA}>")
+    endif()
+
+    # Microsoft's shader compiler beside the program as d3dcompiler_ms.dll
+    # (the renderer prefers it): Wine's and Proton's own rejects the shaders.
+    set(RECOMP_D3DCOMPILER "$ENV{ProgramFiles\(x86\)}/Windows Kits/10/Redist/D3D/x64/d3dcompiler_47.dll"
+        CACHE FILEPATH "Redistributable d3dcompiler_47.dll to ship as d3dcompiler_ms.dll")
+    if(EXISTS "${RECOMP_D3DCOMPILER}")
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${RECOMP_D3DCOMPILER}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/d3dcompiler_ms.dll")
+    endif()
+    # DXC beside the program: it makes the Vulkan renderer's shaders.
+    foreach(dxc_dll dxcompiler.dll dxil.dll)
+        if(EXISTS "${XBOXRECOMP_DEPS_DIR}/dxc/bin/x64/${dxc_dll}")
+            add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${XBOXRECOMP_DEPS_DIR}/dxc/bin/x64/${dxc_dll}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/${dxc_dll}")
+        else()
+            message(WARNING "${dxc_dll} not found under XBOXRECOMP_DEPS_DIR: Vulkan will not start")
+        endif()
+    endforeach()
 endif()
 
 # ── Game-specific additions ─────────────────────────────────────

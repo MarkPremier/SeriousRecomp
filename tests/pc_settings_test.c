@@ -19,11 +19,19 @@ int main(void)
     GetTempPathA(sizeof temp,temp);
     snprintf(path,sizeof path,"%ssam_video_%lu.ini",temp,GetCurrentProcessId());
     _putenv_s("RECOMP_PC_SETTINGS_FILE","");_putenv_s("RECOMP_RENDER_SCALE","");
-    _putenv_s("RECOMP_VSYNC","");_putenv_s("RECOMP_FPS_CAP","");
+    _putenv_s("RECOMP_VSYNC","");_putenv_s("RECOMP_FPS_CAP","");_putenv_s("RECOMP_RENDERER","");
     WritePrivateProfileStringA("pc_controls","fire","F",path);
     pc_settings_load(path);
     CHECK(scale==0 && anisotropy==16 && samples==1 && !interval && !limit && !want_fullscreen);
     CHECK(choices[PC_ASPECT]==COUNT(aspects)-1 && pc_settings_aspect()>=4.0f/3 && window_aspect==pc_settings_aspect());
+    CHECK(!strcmp(getenv("RECOMP_RENDERER"),"d3d12")); /* what the runtime starts */
+    pc_settings_step(PC_RENDERER,-1);pc_settings_value(PC_RENDERER,text,sizeof text);
+    CHECK(!strcmp(text,"Vulkan (restart)") && !strcmp(getenv("RECOMP_RENDERER"),"d3d12"));
+    GetPrivateProfileStringA("pc_settings","renderer","",text,sizeof text,path);CHECK(!strcmp(text,"Vulkan"));
+    started_renderer=-1;_putenv_s("RECOMP_RENDERER","");pc_settings_load(path); /* the next start */
+    CHECK(!strcmp(getenv("RECOMP_RENDERER"),"vulkan"));
+    started_renderer=-1;_putenv_s("RECOMP_RENDERER","d3d11");pc_settings_load(path); /* set by hand */
+    CHECK(choices[PC_RENDERER]==1 && !strcmp(getenv("RECOMP_RENDERER"),"d3d11"));
     choices[PC_ASPECT]=COUNT(aspects)-1;
     pc_settings_step(PC_ASPECT,1);CHECK(fabsf(pc_settings_aspect()-4.0f/3)<1e-6f && window_aspect==pc_settings_aspect());
     pc_settings_step(PC_ASPECT,-1);pc_settings_step(PC_ASPECT,-1);
