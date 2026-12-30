@@ -49,6 +49,6 @@ try {
             '--game-name', 'Serious Sam', '--disasm-dir', $disasm,
             '--func-id-dir', "$analysis\func_id", '--abi-dir', "$analysis\abi",
             '--output-dir', "$analysis\recomp", '--gen-dir', $gen,
-            '--exclude-manual', "$projectDir\src\recomp_manual.c")
+            '--exclude-manual', "$projectDir\src\recomp_manual.c;$projectDir\src\native_lifts.c")
     } finally { Pop-Location }
 } finally { $env:PYTHONDONTWRITEBYTECODE = $previousBytecode }

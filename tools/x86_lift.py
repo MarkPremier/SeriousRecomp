@@ -55,10 +55,11 @@ REG32 = {'eax', 'ecx', 'edx', 'ebx', 'esp', 'ebp', 'esi', 'edi'}
 REG16 = {'ax': 'eax', 'cx': 'ecx', 'dx': 'edx', 'bx': 'ebx', 'sp': 'esp', 'bp': 'ebp', 'si': 'esi', 'di': 'edi'}
 REG8L = {'al': 'eax', 'cl': 'ecx', 'dl': 'edx', 'bl': 'ebx'}
 REG8H = {'ah': 'eax', 'ch': 'ecx', 'dh': 'edx', 'bh': 'ebx'}
-JCC = {'je': 'zf', 'jne': '!zf', 'jb': 'cf', 'jae': '!cf', 'jbe': '(cf || zf)', 'ja': '(!cf && !zf)',
+JCC = {'jecxz': '(ecx == 0u)', 'je': 'zf', 'jne': '!zf', 'jb': 'cf', 'jae': '!cf', 'jbe': '(cf || zf)', 'ja': '(!cf && !zf)',
        'js': 'sf', 'jns': '!sf', 'jl': '(sf != of)', 'jge': '(sf == of)', 'jle': '(zf || sf != of)',
        'jg': '(!zf && sf == of)', 'jp': 'pf', 'jnp': '!pf'}
 FP_POP1 = {'fstp', 'fcomp', 'fucomp', 'faddp', 'fsubp', 'fmulp', 'fdivp', 'fsubrp', 'fdivrp', 'fistp'}
+FP_CONSTANTS = {'fldlg2': '0.30102999566398119521', 'fldln2': '0.69314718055994530942', 'fldl2e': '1.44269504088896340736'}
 
 class Lift:
     def __init__(self, read, start, end, name, deltas, trace=(), ordered=False, shared=False, entry=0):
@@ -152,12 +153,12 @@ class Lift:
     # How many x87 slots the instruction needs to be there.
     def fp_needs(self, i):
         m = i.mnemonic
-        if not m.startswith('f') or m in ('fnstsw', 'fldz', 'fld1', 'fild', 'fnstcw', 'fldcw'): return 0
+        if not m.startswith('f') or m in ('fnstsw', 'fldz', 'fld1', 'fild', 'fnstcw', 'fldcw') or m in FP_CONSTANTS: return 0
         n = 0 if m == 'fld' else 1
         for op in i.operands:
             if op.type == x86.X86_OP_REG and i.reg_name(op.reg).startswith('st('):
                 n = max(n, int(i.reg_name(op.reg)[3]) + 1)
-        if m in ('fpatan', 'fcompp', 'fucompp') or not i.operands and (m in FP_POP1 or m in ('fxch', 'fcom', 'fucom')):
+        if m in ('fpatan', 'fyl2x', 'fscale', 'fcompp', 'fucompp') or not i.operands and (m in FP_POP1 or m in ('fxch', 'fcom', 'fucom')):
             n = max(n, 2)
         return n
 
@@ -165,8 +166,8 @@ class Lift:
         m = i.mnemonic
         if m == 'call':
             return self.call_delta(i)
-        if m in ('fld', 'fild', 'fld1', 'fldz', 'fptan', 'fsincos'): return 1
-        if m == 'fpatan': return -1
+        if m in ('fld', 'fild', 'fld1', 'fldz', 'fptan', 'fsincos') or m in FP_CONSTANTS: return 1
+        if m in ('fpatan', 'fyl2x'): return -1
         if m in ('fcompp', 'fucompp'): return -2
         if m in FP_POP1: return -1
         return 0
@@ -281,6 +282,10 @@ class Lift:
         if m == 'fptan': return '%s = tan(%s); f%d = 1.0;' % (st(0), st(0), d)
         if m == 'fsincos': return '{ double a_ = %s; %s = sin(a_); f%d = cos(a_); }' % (st(0), st(0), d)
         if m == 'fpatan': return '%s = atan2(%s, %s);' % (st(1), st(1), st(0))
+        if m == 'fyl2x': return '%s = %s * log2(%s);' % (st(1), st(1), st(0))
+        if m == 'f2xm1': return '%s = exp2(%s) - 1.0;' % (st(0), st(0))
+        if m == 'fscale': return '%s = recomp_fscale(%s, %s);' % (st(0), st(0), st(1))
+        if m in FP_CONSTANTS: return 'f%d = %s;' % (d, FP_CONSTANTS[m])
         if m == 'fld1': return 'f%d = 1.0;' % d
         if m == 'fldz': return 'f%d = 0.0;' % d
         if m == 'fchs': return '%s = -%s;' % (st(0), st(0))
@@ -371,7 +376,7 @@ class Lift:
         self.i = i
         m, ops = i.mnemonic, i.operands
         if m.startswith('f'): return self.fp(i, d)
-        if m == 'nop': return ';'
+        if m in ('nop', 'cld', 'prefetchnta', 'prefetcht0'): return ';'        # the direction flag is clear between functions, and a std is not lifted
         if m == 'mov': return self.write(ops[0], self.read(ops[1], ops[0].size))
         if m == 'lea': return self.write(ops[0], self.addr(ops[1]))
         if m == 'push':
@@ -408,6 +413,18 @@ class Lift:
             op = '+' if m == 'inc' else '-'
             return '{ uint32_t a_ = %s; %s %s }' % (self.read(ops[0]), self.flags('a_ %s 1u' % op, size, m),
                                                      self.write(ops[0], 'a_ %s 1u' % op))
+        if m == 'bswap':
+            v = self.read(ops[0])
+            return self.write(ops[0], '(%s >> 24) | ((%s >> 8) & 0xFF00u) | ((%s << 8) & 0xFF0000u) | (%s << 24)' % (v, v, v, v))
+        if m in ('bsr', 'bsf') and ops[0].size == 4:    # of 0: the register as it was
+            step = 'n_ = 31; while (!(v_ >> n_)) n_--;' if m == 'bsr' else 'n_ = 0; while (!((v_ >> n_) & 1u)) n_++;'
+            return '{ uint32_t v_ = %s, n_; zf = v_ == 0; if (v_) { %s %s } }' % (self.read(ops[1]), step, self.write(ops[0], 'n_'))
+        if m in ('rol', 'ror') and ops[0].size == 4:
+            back, carry = ('>>', '(int)(r_ & 1u)') if m == 'rol' else ('<<', '(int)(r_ >> 31)')
+            top = 'cf ^ (int)(r_ >> 31)' if m == 'rol' else '(int)((r_ >> 31) ^ ((r_ >> 30) & 1u))'
+            there = '<<' if m == 'rol' else '>>'
+            return '{ uint32_t n_ = (%s) & 31u; if (n_) { uint32_t a_ = %s, r_ = (a_ %s n_) | (a_ %s (32u - n_)); cf = %s; of = %s; %s } }' % (
+                self.read(ops[1], 1), self.read(ops[0]), there, back, carry, top, self.write(ops[0], 'r_'))
         if m in ('shl', 'sar', 'shr'):
             size = ops[0].size
             cnt = ('(%s & 31u)' % self.read(ops[1], 1)) if ops[1].type != x86.X86_OP_IMM else '%du' % (ops[1].imm & 31)

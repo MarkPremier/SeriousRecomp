@@ -27,7 +27,8 @@ MANIFEST = Path(__file__).with_name("native_lifts.json")
 MANUAL = Path(__file__).resolve().parent.parent / "src/native_lifts.c"
 # The game's own code; the libraries behind it have their own rules
 # (native_d3d.c, native_dsound.c).
-CODE = ((0x00011000, 0x002B4000),)
+CODE = ((0x00011000, 0x002B4000),
+        (0x002B4C90, 0x002B4C91), (0x002B6820, 0x002B6B20))   # the C library's _ftol, and its qsort
 BY_HAND = Path(__file__).resolve().parent.parent / "src/recomp_manual.c"
 
 

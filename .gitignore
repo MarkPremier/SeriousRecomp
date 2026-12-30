@@ -70,4 +70,5 @@ Thumbs.db
 .venv/
 
 # Made from default.xbe by tools/generate_native.py
-src/native/
+src/native/*
+!src/native/native_lift.h
