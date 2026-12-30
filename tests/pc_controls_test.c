@@ -86,6 +86,7 @@ const char *pc_settings_label(int row){(void)row;return "Setting";}
 void pc_settings_value(int row,char *out,size_t size){(void)row;snprintf(out,size,"Value");}
 void pc_settings_step(int row,int direction){(void)row;(void)direction;}
 void pc_settings_poll(void){}
+int pc_settings_quick_save(void){return 0;}
 
 static void clear_axes(void){memset(PTR(0x480468),0,12*4);}
 static void close_enough(float value,float expected){CHECK(fabsf(value-expected)<0.00001f);}

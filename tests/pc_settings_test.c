@@ -5,6 +5,10 @@ static int anisotropy,samples,want_fullscreen,actual_fullscreen,interval,limit;
 void nv2a_gpu_set_render_scale(float value){scale=value;}
 void nv2a_gpu_set_anisotropy(int value){anisotropy=value;}
 void nv2a_gpu_set_msaa(int value){samples=value;}
+static int temporal,occlusion,texture_mode=-1;static char texture_folder[MAX_PATH];
+void nv2a_gpu_set_taa(int value){temporal=value;}
+void nv2a_gpu_set_ambient_occlusion(int value){occlusion=value;}
+void texture_folder_use(const char *folder,int mode){texture_mode=mode;snprintf(texture_folder,sizeof texture_folder,"%s",folder);}
 void xbox_FramebufferSetFullscreen(int value){want_fullscreen=value;}
 int xbox_FramebufferFullscreen(void){return actual_fullscreen;}
 void xbox_SetPresentInterval(int value){interval=value;}
@@ -41,6 +45,13 @@ int main(void)
     pc_settings_step(PC_RESOLUTION,1);CHECK(scale==2);
     pc_settings_step(PC_AA,1);CHECK(samples==2);
     pc_settings_step(PC_AA,1);CHECK(samples==4);
+    CHECK(!temporal && !occlusion && texture_mode==-1); /* the extras: off, nothing asked of the renderer */
+    choices[PC_AA]=3;pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==1);
+    pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==2);
+    pc_settings_step(PC_AA,1);CHECK(samples==1 && !temporal);
+    choices[PC_AA]=1;pc_settings_step(PC_AA,1);CHECK(samples==4 && !temporal);
+    pc_settings_step(PC_OCCLUSION,-1);CHECK(occlusion==3);
+    pc_settings_step(PC_TEXTURES,1);CHECK(texture_mode==1 && !strncmp(texture_folder,path,strlen(texture_folder)) && path[strlen(texture_folder)]=='\\');
     pc_settings_step(PC_AF,-1);CHECK(anisotropy==8);
     pc_settings_step(PC_FRAMES,1);CHECK(limit==30);
     pc_settings_step(PC_FRAMES,1);CHECK(limit==60);
@@ -58,7 +69,8 @@ int main(void)
     pc_settings_step(PC_AF,1); /* saving a custom value preserves it */
     _putenv_s("RECOMP_RENDER_SCALE","");_putenv_s("RECOMP_FPS_CAP","");_putenv_s("RECOMP_VSYNC","");
     pc_settings_load(path);CHECK(scale==5 && limit==75);
-    pc_settings_step(PC_VIDEO_DEFAULTS,1);CHECK(scale==0 && limit==0 && samples==1 && anisotropy==16 && interval==0);
+    CHECK(!pc_settings_quick_save());pc_settings_step(PC_QUICK_SAVE,1);CHECK(pc_settings_quick_save());
+    pc_settings_step(PC_VIDEO_DEFAULTS,1);CHECK(!pc_settings_quick_save());CHECK(scale==0 && limit==0 && samples==1 && anisotropy==16 && interval==0 && !occlusion && !texture_mode);
     WritePrivateProfileStringA("pc_settings","resolution","garbage",path);
     WritePrivateProfileStringA("pc_settings","msaa","99",path);
     pc_settings_load(path);CHECK(scale==0 && samples==1);

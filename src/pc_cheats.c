@@ -1,9 +1,6 @@
 /* Title-specific optional cheats. Layouts and call sites are from the USA XBE;
  * no public engine implementation is used. All effects recheck the session. */
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
+#include "host_platform.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

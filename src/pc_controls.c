@@ -1,7 +1,4 @@
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
+#include "host_platform.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,6 +203,7 @@ static int selected_setting;
 static uint32_t settings_back;
 /* As on the controls page, BACK is the stop after the last setting. */
 #define SETTINGS_BACK PC_SETTINGS_ROWS
+#define SETTINGS_PITCH 20
 static uint32_t quit_entry, quit_page, quit_choices[2];
 static int quit_selected;
 static void build_cheats(void), cheats_entries_frame(void), cheats_frame(void), open_cheats(void), cheats_key(void);
@@ -277,11 +275,27 @@ static void key_name(int key, char *out, size_t size)
         snprintf(out, size, "%s", name);
     else if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9'))
         snprintf(out, size, "%c", key);
+#ifndef _WIN32
+    else {      /* as Windows names them on an English keyboard */
+        static const struct { int key; const char *name; } others[] = {
+            {VK_CAPITAL, "Caps Lock"}, {VK_PAUSE, "Pause"}, {VK_PRIOR, "Page Up"}, {VK_NEXT, "Page Down"},
+            {VK_END, "End"}, {VK_HOME, "Home"}, {VK_INSERT, "Insert"}, {VK_MULTIPLY, "Num *"}, {VK_ADD, "Num +"},
+            {VK_SUBTRACT, "Num -"}, {VK_DECIMAL, "Num Del"}, {VK_DIVIDE, "Num /"}, {VK_OEM_1, ";"},
+            {VK_OEM_PLUS, "="}, {VK_OEM_COMMA, ","}, {VK_OEM_MINUS, "-"}, {VK_OEM_PERIOD, "."}, {VK_OEM_2, "/"},
+            {VK_OEM_3, "`"}, {VK_OEM_4, "["}, {VK_OEM_5, "\\"}, {VK_OEM_6, "]"}, {VK_OEM_7, "'"}};
+        snprintf(out, size, "Key %d", key);
+        if (key >= VK_F1 && key <= VK_F12) snprintf(out, size, "F%d", key - VK_F1 + 1);
+        if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) snprintf(out, size, "Num %d", key - VK_NUMPAD0);
+        for (size_t i = 0; i < sizeof others / sizeof *others; ++i)
+            if (others[i].key == key) snprintf(out, size, "%s", others[i].name);
+    }
+#else
     else {
         UINT scan = MapVirtualKeyA(key, MAPVK_VK_TO_VSC);
         if (key >= VK_PRIOR && key <= VK_DOWN) scan |= 0x100;
         if (!GetKeyNameTextA((LONG)(scan << 16), out, (int)size)) snprintf(out, size, "Key %d", key);
     }
+#endif
 }
 
 static int named_key(const char *name)
@@ -550,8 +564,8 @@ void pc_controls_build_menu(void)
     snprintf((char *)PTR(settings_page + SCREEN_TITLE_TEXT), TEXT_SIZE, "PC Settings");
     if (!button(settings_page, "PC SETTINGS", 90, 88, 1.05f)) return;
     for (int i = 0; i < PC_SETTINGS_ROWS; ++i) {
-        setting_rows[i] = button(settings_page, pc_settings_label(i), 90, 145 + i * 26.0f, 0.57f);
-        setting_values[i] = button(settings_page, "", 410, 145 + i * 26.0f, 0.57f);
+        setting_rows[i] = button(settings_page, pc_settings_label(i), 90, 137 + i * (float)SETTINGS_PITCH, 0.5f);
+        setting_values[i] = button(settings_page, "", 410, 137 + i * (float)SETTINGS_PITCH, 0.5f);
         if (!setting_rows[i] || !setting_values[i]) return;
     }
     if (!button(settings_page, "Changes apply at once; Renderer after a restart", 90, 384, 0.43f) ||
@@ -1187,6 +1201,50 @@ static void native_mouse_frame(void)
     if (wheel && !(hit && button_key(hit, wheel > 0 ? VK_RIGHT : VK_LEFT))) menu_key(wheel > 0 ? VK_UP : VK_DOWN);
 }
 
+/* The game's own quick save. Its main loop (sub_0004B380) looks at two console
+ * variables each frame, gam_bQuickSave and gam_bQuickLoad, saves to or loads
+ * from SaveGame\Player<n>\Quick (the last gam_iQuickSaveSlots are kept) and
+ * clears them. Nothing on the Xbox sets them. A key the player has given to an
+ * action does that instead. RECOMP_QUICK_TEST="5s 15l": by itself, seconds
+ * after play first began. */
+#define QUICK_LOAD 0x47F6FCu
+#define QUICK_SAVE 0x47F700u
+static int quick_test(char what)
+{
+    static const char *next;
+    static int read;
+    static ULONGLONG began;
+    if (!read) {
+        read = 1;
+        next = getenv("RECOMP_QUICK_TEST");
+        began = GetTickCount64();
+    }
+    if (!next || !*next) return 0;
+    char *end;
+    unsigned long at = strtoul(next, &end, 10);
+    if (end == next || GetTickCount64() - began < at * 1000ull || *end != what) return 0;
+    next = end + 1;
+    return 1;
+}
+
+/* From the input of each game tick: only then is a level being played. */
+static void quick_save_tick(void)
+{
+    static const struct { int key; char test; uint32_t flag; const char *what; } keys_[] = {
+        {VK_F5, 's', QUICK_SAVE, "save"}, {VK_F9, 'l', QUICK_LOAD, "load"}};
+    static int held[2];
+    for (int i = 0; i < 2; ++i) {
+        int down = physical_down(keys_[i].key), pressed = down && !held[i];
+        held[i] = down;
+        for (int k = 0; k < BIND_COUNT; ++k)
+            if (keys[k] == keys_[i].key) pressed = 0;
+        if (!pc_settings_quick_save()) pressed = 0;
+        if (shown_menu() || !(pressed || quick_test(keys_[i].test))) continue;
+        fprintf(stderr, "[QUICK] %s\n", keys_[i].what);
+        WORD(keys_[i].flag) = 1;
+    }
+}
+
 void pc_controls_frame(void)
 {
     if (GetCurrentThreadId() != main_thread) return;
@@ -1456,11 +1514,11 @@ static void settings_frame(void)
         }
         float gx = (x - ((float)w - view_w) / 2) * 640 / view_w;
         float gy = (y - ((float)h - view_h) / 2) * 480 / view_h;
-        int row = (int)((gy - 154) / 26);
+        int row = (int)((gy - 144) / SETTINGS_PITCH);
         if (gx >= 495 && gx <= 610 && gy >= 390 && gy < 425) {
             if (x != pointer_x || y != pointer_y) selected_setting = SETTINGS_BACK;
             if (click) call(sub_0002B52A, 0, NULL, 0);
-        } else if (gx >= 75 && gx <= 630 && gy >= 154 && gy < 154 + PC_SETTINGS_ROWS * 26 &&
+        } else if (gx >= 75 && gx <= 630 && gy >= 144 && gy < 144 + PC_SETTINGS_ROWS * SETTINGS_PITCH &&
                  (x != pointer_x || y != pointer_y || click || right)) {
             selected_setting = row;
             if (click || right) pc_settings_step(row, right ? -1 : 1);
@@ -1483,6 +1541,7 @@ int pc_controls_input_begin(uint32_t profile)
     injected = 0;
     InterlockedExchange(&action_ms, (LONG)GetTickCount());
     InterlockedExchange(&action_seen, 1);
+    quick_save_tick();
     /* The action builder runs every game tick, also when no presenter this
      * file hooks does (after Back on the pause menu the engine plays on with
      * ACTIVE_MENU still naming the Difficulty page and neither vblank wait

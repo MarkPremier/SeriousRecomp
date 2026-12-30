@@ -1,16 +1,17 @@
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
+#define HOST_MONITOR
+#include "host_platform.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include "pc_settings.h"
+#include "texture_folder.h"
 
 extern void nv2a_gpu_set_render_scale(float scale);
 extern void nv2a_gpu_set_anisotropy(int level);
 extern void nv2a_gpu_set_msaa(int samples);
+extern void nv2a_gpu_set_taa(int mode);
+extern void nv2a_gpu_set_ambient_occlusion(int level);
 extern void xbox_FramebufferSetFullscreen(int on);
 extern int xbox_FramebufferFullscreen(void);
 extern void xbox_SetPresentInterval(int interval);
@@ -31,11 +32,24 @@ static const char *const switches[] = {"Off", "On"};
 static const char *const frames[] = {"Unlimited", "30", "60", "120", "144", "200", "240", "VBlank"};
 static const int frame_hz[] = {0, 30, 60, 120, 144, 200, 240, -2};
 static const char *const af[] = {"Game default", "2x", "4x", "8x", "16x"};
-static const char *const aa[] = {"Off", "2x MSAA", "4x MSAA", "8x MSAA"};
+/* Temporal: the picture gathered over frames; DLAA: the same by NVIDIA's DLSS
+ * at full resolution (another card gets Temporal). Neither with MSAA. */
+static const char *const aa[] = {"Off", "2x MSAA", "4x MSAA", "8x MSAA", "Temporal", "NVIDIA DLAA"};
+enum { AA_TEMPORAL = 4 };
+/* Not the console's: corners and the feet of things a little darker. */
+static const char *const occlusions[] = {"Off", "Subtle", "Medium", "Strong"};
+static const char *const textures[] = {"Original", "Custom", "Export"};   /* TEXTURES_... */
+/* Sam's own quick save, which the console version kept and gave no button. */
+static const char *const quick_saves[] = {"Off", "F5 / F9"};
 /* What draws the game; read once, when it starts. Direct3D 11 is also what the
  * runtime falls back to when the chosen one cannot start. */
+#ifdef _WIN32
 static const char *const renderers[] = {"DirectX 12", "DirectX 11", "Vulkan"};
 static const char *const renderer_names[] = {"d3d12", "d3d11", "vulkan"};
+#else
+static const char *const renderers[] = {"Vulkan"};
+static const char *const renderer_names[] = {"vulkan"};
+#endif
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 static const struct {
     const char *key, *label;
@@ -49,13 +63,19 @@ static const struct {
         {"frame_limit", "Frame limit", frames, COUNT(frames), 0},
         {"anisotropy", "Anisotropic filtering", af, COUNT(af), 4},
         {"msaa", "Anti-aliasing", aa, COUNT(aa), 0},
+        {"ambient_occlusion", "Ambient occlusion", occlusions, COUNT(occlusions), 0},
+        {"textures", "Textures", textures, COUNT(textures), 0},
+        {"quick_save", "Quick save / load", quick_saves, COUNT(quick_saves), 0},
         {"renderer", "Renderer", renderers, COUNT(renderers), 0},
 };
 static int choices[PC_VIDEO_DEFAULTS], observed_fullscreen;
 static int started_renderer = -1;
+static int textures_in_use;
 static float custom_scale = -1;
 static int custom_hz = -3;
 static char settings_ini[MAX_PATH];
+
+int pc_settings_quick_save(void) { return choices[PC_QUICK_SAVE]; }
 
 const char *pc_settings_label(int row)
 {
@@ -140,7 +160,22 @@ static void apply_setting(int row)
     case PC_VSYNC: xbox_SetPresentInterval(choices[row]); break;
     case PC_FRAMES: xbox_SetFrameLimit(custom_hz >= 0 ? custom_hz : frame_hz[choices[row]]); break;
     case PC_AF: nv2a_gpu_set_anisotropy(1 << choices[row]); break;
-    case PC_AA: nv2a_gpu_set_msaa(1 << choices[row]); break;
+    case PC_AA:
+        nv2a_gpu_set_taa(choices[row] >= AA_TEMPORAL ? choices[row] - AA_TEMPORAL + 1 : 0);
+        nv2a_gpu_set_msaa(choices[row] >= AA_TEMPORAL ? 1 : 1 << choices[row]);
+        break;
+    case PC_OCCLUSION: nv2a_gpu_set_ambient_occlusion(choices[row]); break;
+    case PC_TEXTURES: {   /* the folders are beside the settings file */
+        char folder[MAX_PATH], *slash;
+        if (choices[row] == textures_in_use) break;   /* a file list is not read again for nothing */
+        textures_in_use = choices[row];
+        snprintf(folder, sizeof folder, "%s", settings_ini);
+        slash = strrchr(folder, '\\');
+        if (!slash) slash = strrchr(folder, '/');
+        if (slash) *slash = 0; else snprintf(folder, sizeof folder, ".");
+        texture_folder_use(folder, choices[row]);
+        break;
+    }
     }
 }
 

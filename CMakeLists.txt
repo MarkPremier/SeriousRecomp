@@ -11,6 +11,9 @@ cmake_minimum_required(VERSION 3.20)
 # ============================================================================
 
 project(serious_sam_recomp C)
+if(XBOXRECOMP_GPU_NATIVE AND NOT WIN32)
+    enable_language(CXX)
+endif()
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -68,6 +71,7 @@ set(GAME_SOURCES
     src/native_dsound.c
     src/native_input.c
     src/native_lifts.c
+    src/texture_folder.c
     src/game_files.c
     src/pc_controls.c
     src/pc_settings.c
@@ -107,19 +111,30 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${XBOXRECOMP_DIR}/include
 )
 
-# Windows SDK libraries needed at link time
-target_link_libraries(${PROJECT_NAME} PRIVATE
-    d3d11
-    dxgi
-    dxguid
-    $<IF:$<BOOL:${MINGW}>,xinput1_4,xinput>   # see src/input/CMakeLists.txt
-    winmm
-    # Lets the fault handler resolve the host RIP back to the generated
-    # function's symbol, i.e. to the guest function that faulted.
-    dbghelp
-    bcrypt
-    comdlg32
-)
+if(WIN32)
+    # Windows SDK libraries needed at link time
+    target_link_libraries(${PROJECT_NAME} PRIVATE
+        d3d11
+        dxgi
+        dxguid
+        $<IF:$<BOOL:${MINGW}>,xinput1_4,xinput>   # see src/input/CMakeLists.txt
+        winmm
+        # Lets the fault handler resolve the host RIP back to the generated
+        # function's symbol, i.e. to the guest function that faulted.
+        dbghelp
+        bcrypt
+        comdlg32
+    )
+else()
+    find_package(OpenSSL REQUIRED)
+    find_package(SDL2 REQUIRED)    # win32_posix.h: the monitor's mode
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS} m OpenSSL::Crypto SDL2::SDL2)
+    set_target_properties(${PROJECT_NAME} PROPERTIES ENABLE_EXPORTS ON)
+    if(XBOXRECOMP_DXC_DIR)
+        # The Vulkan renderer opens libdxcompiler.so at run time; a release has it in lib/.
+        set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY BUILD_RPATH "${XBOXRECOMP_DXC_DIR}/lib")
+    endif()
+endif()
 
 # MSVC-specific: large address aware, increase section limit for big generated files
 if(MSVC)
@@ -170,6 +185,35 @@ if(MSVC)
             message(WARNING "${dxc_dll} not found under XBOXRECOMP_DEPS_DIR: Vulkan will not start")
         endif()
     endforeach()
+    # NVIDIA DLSS, the Anti-aliasing setting's "NVIDIA DLAA": dlss_bridge.dll,
+    # which the renderer loads only when that is chosen. Built only when
+    # NVIDIA's DLSS SDK is found: it is NVIDIA's, under NVIDIA's license, and
+    # not part of this repository. Its runtime, nvngx_dlss.dll, is copied
+    # beside the program.
+    set(DLSS_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk/dlss/v310.9.16"
+        CACHE PATH "NVIDIA DLSS SDK: include/, lib/nvsdk_ngx_d.lib, bin/nvngx_dlss.dll")
+    if(EXISTS "${DLSS_SDK_DIR}/include/nvsdk_ngx_helpers_d3d.h" AND EXISTS "${DLSS_SDK_DIR}/lib/nvsdk_ngx_d.lib")
+        enable_language(CXX)
+        add_library(dlss_bridge SHARED src/dlss_bridge.cpp)
+        target_include_directories(dlss_bridge PRIVATE "${DLSS_SDK_DIR}/include")
+        target_link_libraries(dlss_bridge PRIVATE "${DLSS_SDK_DIR}/lib/nvsdk_ngx_d.lib" d3d11 d3d12 dxgi)
+        # On the Vulkan renderer too, given the SDK's Vulkan headers and Khronos's.
+        set(DLSS_VULKAN_HEADERS_DIR "${XBOXRECOMP_DEPS_DIR}/Vulkan-Headers/include"
+            CACHE PATH "Khronos Vulkan-Headers include/, for DLSS on Vulkan")
+        if(EXISTS "${DLSS_SDK_DIR}/include/nvsdk_ngx_helpers_vk.h" AND
+           EXISTS "${DLSS_VULKAN_HEADERS_DIR}/vulkan/vulkan.h")
+            target_include_directories(dlss_bridge PRIVATE "${DLSS_VULKAN_HEADERS_DIR}")
+            target_compile_definitions(dlss_bridge PRIVATE DLSS_BRIDGE_VULKAN)
+        endif()
+        set_target_properties(dlss_bridge PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreadedDLL)  # as nvsdk_ngx_d.lib
+        add_dependencies(${PROJECT_NAME} dlss_bridge)
+        if(EXISTS "${DLSS_SDK_DIR}/bin/nvngx_dlss.dll")
+            add_custom_command(TARGET dlss_bridge POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${DLSS_SDK_DIR}/bin/nvngx_dlss.dll" "$<TARGET_FILE_DIR:dlss_bridge>/nvngx_dlss.dll")
+        endif()
+    else()
+        message(STATUS "DLSS SDK not found at ${DLSS_SDK_DIR}: NVIDIA DLAA will fall back to Temporal")
+    endif()
 endif()
 
 # ── Game-specific additions ─────────────────────────────────────

@@ -9,8 +9,8 @@ int main(void)
     char temp[MAX_PATH], file[MAX_PATH], directory[MAX_PATH], child[MAX_PATH];
     GetTempPathA(sizeof temp, temp);
     assert(GetTempFileNameA(temp, "trk", 0, file));
-    image.file = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    assert(image.file != INVALID_HANDLE_VALUE);
+    image.file = fopen(file, "rb");
+    assert(image.file);
     memcpy(table + 4, &sector, 4); memcpy(table + 8, &bytes, 4);
     table[12] = 0x10; table[13] = 5; memcpy(table + 14, "empty", 5);
     assert(!walk(&image, table, sizeof table, 0, 0, NULL));
@@ -23,7 +23,7 @@ int main(void)
     assert(walk(&image, table, sizeof table, 0, 0, NULL));
     assert(walk(&image, table, sizeof table, 0, 0, directory));
     assert(GetFileAttributesA(child) & FILE_ATTRIBUTE_DIRECTORY);
-    CloseHandle(image.file);
+    fclose(image.file);
     assert(RemoveDirectoryA(child)); assert(RemoveDirectoryA(directory)); assert(DeleteFileA(file));
     puts("PASS: unreadable directories fail both extraction passes; empty directories succeed");
     return 0;
