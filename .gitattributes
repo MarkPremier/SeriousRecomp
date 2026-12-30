@@ -1,3 +1,5 @@
 # Patches must stay byte-exact or `git apply` rejects them.
 # Unified-diff blank context lines contain a required single space.
 *.patch -text -whitespace
+# Run on Linux.
+*.sh text eol=lf

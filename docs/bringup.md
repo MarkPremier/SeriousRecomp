@@ -2720,3 +2720,47 @@ sounds; different start offsets are the likely reason, not proven.
 
 Not checked: other levels, multiplayer, split screen, and sounds that play an
 effect's output (none was seen; the log would say so).
+
+## 2026-12-31: speed, extras and Linux
+
+**The game's own frame cap.** Sam limits itself to 500 fps by sleeping 1 ms at
+a time. A Windows sleep of 1 ms can last a whole timer tick, so delays of 1 to
+49 ms are now waited precisely (`precise_delay`, toolkit `kernel_thread.c`).
+Measure speed with that cap lifted: at 500 fps it hides every gain.
+
+**Lifted functions.** `tools/find_lifts.py` takes profiled addresses and lists
+the functions that can be translated with registers and x87 slots in C locals;
+618 are. One running game, the lifts switched on and off by turns, the cap
+lifted (averages, DX12): Suburbs 1743 fps against 917, the temple of level 10
+968 against 538. Not lifted: MMX, two switches, functions deeper than the x87
+stack can be followed, and the C library's maths.
+
+`RECOMP_LIFT_VERIFY` ran both versions of 456 functions in one level, and of
+381 again after the checker was corrected. In the second run no register
+differed. What memory differed was the clock at `0x401744`, heap addresses of
+strings and sound buffers, and lists of the sound library, which a second run
+changes by itself. The control (`_SELF=1`, the original against
+itself) shows the same kinds but crashes after a while in the heap, because the
+checker puts memory back under other threads; the check is evidence, not proof.
+A difference that was real for the checker only: the x87 control word was not
+put back between the two runs, which showed as a last-digit rounding.
+
+**Layers.** Sam gives each layer a part of the depth range: sky 0.9 to 1,
+world 0 to 0.9, the weapon 0 to 0.1; then blended draws, then the flat HUD
+without a depth test. Ambient occlusion is drawn when the solid world ends:
+at the first draw of another layer or view, or that is fixed-function, blended
+and writes no depth. (The walls' later passes blend but write depth, and the
+highlights of models come from vertex programs.) The sun's glare is flat,
+depth-tested and comes before the weapon, so it must not end anti-aliasing.
+
+**Quick save.** The main loop `sub_0004B380` looks at two console variables
+each frame, `gam_bQuickSave` (`0x47F700`) and `gam_bQuickLoad` (`0x47F6FC`),
+does it and clears them. Nothing on the Xbox sets them; F5 and F9 now do.
+`RECOMP_QUICK_TEST="5s 15l"` saves and loads by itself.
+
+**Linux.** `src/host_platform.h` stands in for `windows.h`. See `LINUX.md` for
+what has been run. A disc image was imported by both builds and every file
+compared equal to a known good copy.
+
+Not checked: multiplayer, split screen, whole levels, and Linux on a real
+graphics card.

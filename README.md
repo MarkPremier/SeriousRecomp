@@ -6,7 +6,8 @@ built with [sp00nznet/xboxrecomp](https://github.com/sp00nznet/xboxrecomp).
 The game's x86 code is translated to C and compiled into a Windows `.exe`;
 the Xbox kernel is provided by the xboxrecomp runtime, and the game's own
 Direct3D, DirectSound and controller libraries are replaced by native code
-that draws with Direct3D 12, Vulkan or Direct3D 11. No Xbox chip is emulated. **No game code or data is in this repository.** You need
+that draws with Direct3D 12, Vulkan or Direct3D 11. No Xbox chip is emulated.
+There is a new, little-tested [Linux build](LINUX.md) too. **No game code or data is in this repository.** You need
 your own disc image, and the C code is generated from it on your machine.
 
 ## Status
@@ -18,8 +19,17 @@ your own disc image, and the C code is generated from it on your machine.
   `RECOMP_NATIVE_GPU=0`, `RECOMP_NATIVE_SOUND=0`, `RECOMP_NATIVE_USB=0`.
   `RECOMP_NATIVE_GPU=compare` runs both and reports any draw that differs.
   The renderer is chosen on the PC settings page, or with
-  `RECOMP_RENDERER=d3d12`, `vulkan` or `d3d11`. Only the boot movie, the menus
-  and part of one level have been checked so far.
+  `RECOMP_RENDERER=d3d12`, `vulkan` or `d3d11`. Checked in the boot movie, the
+  menus and short stretches of a few levels; multiplayer and split screen have
+  not been tried.
+- **Faster game logic** (test build). 618 of the busiest functions are
+  translated a second time into plainer C (`tools/find_lifts.py`,
+  `tools/generate_native.py`). With the frame limits off, two test scenes went
+  from about 917 to 1743 fps and from 538 to 968 fps. `RECOMP_NATIVE_LIFTED=0`
+  runs the ordinary code; `RECOMP_LIFT_VERIFY=<n>` runs both and reports
+  differences.
+- **New PC settings, all off by default**: DLAA and Temporal anti-aliasing,
+  ambient occlusion, custom textures, and quick save / load on F5 / F9.
 - A new **Cheats** page is available directly from the main menu. Its
   **Show in pause menu** switch adds the same page to the single-player
   pause menu. Cheats default to off and choices are remembered separately
@@ -453,7 +463,11 @@ and are saved in `[pc_settings]` in `serious_sam_settings.ini` beside the exe.
 | VSync | Off, On |
 | Frame limit | Unlimited, 30, 60, 120, 144, 200, 240, VBlank |
 | Anisotropic filtering | Game default, 2×, 4×, 8×, 16× |
-| Anti-aliasing | Off, 2×, 4×, 8× MSAA |
+| Anti-aliasing | Off, 2×, 4×, 8× MSAA, Temporal, NVIDIA DLAA (RTX cards, DirectX 12 and Vulkan) |
+| Ambient occlusion | Off, Subtle, Medium, Strong: soft contact shadows on the world |
+| Textures | Original, Custom, Export |
+| Quick save / load | Off, F5 / F9 |
+| Renderer | DirectX 12, Vulkan, DirectX 11; after a restart |
 
 Defaults retain automatic resolution and aspect, windowed display, VSync off
 and unlimited gameplay, with 16× AF and MSAA off. The separate 200 fps movie
@@ -468,6 +482,21 @@ and its pause menu use the chosen aspect.
 Explicit `RECOMP_RENDER_SCALE`, `RECOMP_VSYNC` and `RECOMP_FPS_CAP` overrides win
 at launch and appear on the page. `RECOMP_PC_SETTINGS_FILE` selects a private
 graphics INI for tests; otherwise the controls INI path is shared.
+
+### Quick save
+
+This is the game's own quick save, which the Xbox version still contains but
+gives no button. With the setting on, F5 saves and F9 loads the last one while
+you play. A key you have bound to an action does that action instead. The files
+go with the player's other saves.
+
+### Custom textures
+
+**Export** writes each picture the game draws as a PNG in `texture_export`
+beside the settings file, named `<hash>_<width>x<height>.png`. Edit one at any
+size, put it (PNG or DDS) in a folder `textures` in the same place, or in a
+folder inside that, and choose **Custom**. The 16-digit hash must stay at the
+start of the name; what follows it is yours. The game's files are not changed.
 
 ## Cheats
 
