@@ -286,6 +286,18 @@ int main(void)
     WORD(profile+0x38)=1;CHECK(!pc_controls_input_begin(profile));WORD(profile+0x38)=0;
     enabled=0;CHECK(!pc_controls_input_begin(profile));enabled=1;
     WORD(0x700200)=0;CHECK(!pc_controls_input_begin(profile));WORD(0x700200)=1;
+    /* Quick load: only the empty action after it gets the player's angles. */
+    {
+        const uint32_t player=0x710000,action=0x713000;uint32_t before[6];
+        for(int i=0;i<6;++i){FLOAT(player+0x10FC+i*4)=10.0f+i;WORD(action+0xC+i*4)=0;}
+        CHECK(!pc_controls_action_begin(player,action,before) && WORD(action+0xC)==0);
+        quick_loading=1;FLOAT(action+0x10)=5;
+        CHECK(!pc_controls_action_begin(player,action,before) && quick_loading==1);
+        WORD(action+0x10)=0x80000000u;   /* minus zero is empty too */
+        CHECK(pc_controls_action_begin(player,action,before) && before[1]==0x80000000u);
+        for(int i=0;i<6;++i)close_enough(FLOAT(action+0xC+i*4),10.0f+i);
+        CHECK(!pc_controls_action_begin(player,action,before) && quick_loading==0);
+    }
     for(int sensitivity=-127;sensitivity<=127;sensitivity+=127) {
         *(int8_t *)PTR(profile+0x22)=(int8_t)sensitivity;
         for(int invert=0;invert<2;++invert) {

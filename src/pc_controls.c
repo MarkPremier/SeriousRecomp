@@ -1209,6 +1209,7 @@ static void native_mouse_frame(void)
  * after play first began. */
 #define QUICK_LOAD 0x47F6FCu
 #define QUICK_SAVE 0x47F700u
+static int quick_loading;
 static int quick_test(char what)
 {
     static const char *next;
@@ -1242,7 +1243,28 @@ static void quick_save_tick(void)
         if (shown_menu() || !(pressed || quick_test(keys_[i].test))) continue;
         fprintf(stderr, "[QUICK] %s\n", keys_[i].what);
         WORD(keys_[i].flag) = 1;
+        if (keys_[i].flag == QUICK_LOAD) quick_loading = 1;
     }
+}
+
+/* The first action after a quick load is empty. An action carries the view's
+ * angles since the level began (player +0x10FC and +0x1108) and the player
+ * turns by the difference from the last one (+0x10D8), so an empty one threw
+ * the view to a limit and the next one to the other: straight down. It gets
+ * the player's own angles instead, which turn nothing. */
+int pc_controls_action_begin(uint32_t player, uint32_t action, uint32_t saved[6])
+{
+    int empty = 1;
+    if (!quick_loading) return 0;
+    for (int i = 0; i < 6; ++i)
+        if ((saved[i] = WORD(action + 0xC + i * 4)) << 1) empty = 0;
+    if (!empty) {
+        if (quick_loading == 2) quick_loading = 0;   /* 1: still those from before the load */
+        return 0;
+    }
+    quick_loading = 2;
+    for (int i = 0; i < 6; ++i) WORD(action + 0xC + i * 4) = WORD(player + 0x10FC + i * 4);
+    return 1;
 }
 
 void pc_controls_frame(void)

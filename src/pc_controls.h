@@ -14,6 +14,8 @@ int pc_controls_shortcut_hovered(uint32_t gadget);
 /* Keyboard/mouse movie skipping only (normally from its own thread); any thread. */
 void pc_controls_movie_frame(void);
 int pc_controls_input_begin(uint32_t profile);
+/* Around the player's own handling of an action; nonzero: put the six angles at +0xC back. */
+int pc_controls_action_begin(uint32_t player, uint32_t action, uint32_t saved[6]);
 void pc_controls_input_end(void);
 void (*pc_controls_dispatch(uint32_t address))(void);
 /* How much wider than 4:3 the 3D view is now: the Aspect ratio setting's

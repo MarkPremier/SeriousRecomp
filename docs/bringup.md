@@ -2758,6 +2758,21 @@ each frame, `gam_bQuickSave` (`0x47F700`) and `gam_bQuickLoad` (`0x47F6FC`),
 does it and clears them. Nothing on the Xbox sets them; F5 and F9 now do.
 `RECOMP_QUICK_TEST="5s 15l"` saves and loads by itself.
 
+The first action after such a load is empty. An action carries the view's angles
+since the level began, and the player turns by the difference from the last, so
+the empty one threw the view up to its limit and the next one down to the other.
+`sub_0007DBC0` now gives that one action the player's own angles
+(`pc_controls_action_begin`). The view before a save and after its load is the
+same on Direct3D 12 and Vulkan. The small turn (2.7 and 1.4 degrees) when a
+saved Suburbs game starts is in Beta v0.1.9 too.
+
+**Profile-guided build.** `-DRECOMP_PROFILE=generate`, play, collect the counts
+with `pgosweep`, then `use`. It gave about 3% in both scenes (Suburbs 1779 to
+1802 fps in four runs, against 1729 to 1735).
+
+**Boot.** 16 starts of 16 played the boot movies and reached the menu, on all
+three renderers; the emulated graphics chip froze there in about 4 of 15.
+
 **Linux.** `src/host_platform.h` stands in for `windows.h`. See `LINUX.md` for
 what has been run. A disc image was imported by both builds and every file
 compared equal to a known good copy.

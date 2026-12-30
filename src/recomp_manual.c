@@ -43,6 +43,7 @@ extern void sub_003041E0_gen(void);
 extern void sub_00030710_gen(void);
 extern void sub_00030D00_gen(void);
 extern void sub_00070810_gen(void);
+extern void sub_0007DBC0_gen(void);
 extern void sub_0002B6BE_gen(void);
 extern void sub_0002A089_gen(void);
 extern void sub_001D1C00_gen(void);
@@ -85,6 +86,15 @@ void sub_00070810(void)
     int injected = pc_controls_input_begin(GUEST32(g_esp + 4));
     sub_00070810_gen();
     if (injected) pc_controls_input_end();
+}
+
+/* The player (ECX) carries out a tick's action (the argument). */
+void sub_0007DBC0(void)
+{
+    uint32_t action = GUEST32(g_esp + 4), angles[6];
+    int replaced = pc_controls_action_begin(g_ecx, action, angles);
+    sub_0007DBC0_gen();
+    if (replaced) for (int i = 0; i < 6; ++i) GUEST32(action + 0xC + i * 4) = angles[i];
 }
 
 /* Paused gameplay can present without entering either vblank wait. Refresh

@@ -19,10 +19,12 @@ void pc_controls_movie_frame(void) {}
 void pc_controls_menu_drawn(void) {}
 int pc_controls_input_begin(uint32_t profile) {(void)profile;return 0;}
 void pc_controls_input_end(void) {}
+int pc_controls_action_begin(uint32_t player,uint32_t action,uint32_t saved[6]) {(void)player;(void)action;(void)saved;return 0;}
 void (*pc_controls_dispatch(uint32_t address))(void) {(void)address;return 0;}
 void sub_00030710_gen(void) {}
 void sub_00030D00_gen(void) {}
 void sub_00070810_gen(void) {}
+void sub_0007DBC0_gen(void) {}
 void sub_0002B6BE_gen(void) {++pc_menu_draw_calls;g_esp+=4;}
 float pc_controls_view_wide(void) {return 1.0f;}
 void sub_001D1C00_gen(void) {}
