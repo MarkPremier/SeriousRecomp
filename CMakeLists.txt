@@ -64,6 +64,10 @@ file(GLOB RECOMP_GEN_SOURCES CONFIGURE_DEPENDS "src/recomp/gen/*.c")
 set(GAME_SOURCES
     src/main.c
     src/recomp_manual.c
+    src/native_d3d.c
+    src/native_dsound.c
+    src/native_input.c
+    src/native_lifts.c
     src/game_files.c
     src/pc_controls.c
     src/pc_settings.c
@@ -80,6 +84,13 @@ set(GAME_SOURCES
 #   src/recomp/gen/recomp_funcs.h    - extern declarations for all recompiled functions
 #   src/recomp/recomp_dispatch.h     - binary search dispatch table
 #   src/recomp/recomp_types.h        - register model, ICALL macros, MEM helpers
+
+# The busiest functions once more (tools/generate_native.py); without them the generated code runs.
+file(GLOB LIFTED_SHARED CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/native/shared_*.c)
+if(LIFTED_SHARED)
+    list(APPEND GAME_SOURCES ${LIFTED_SHARED})
+    set_source_files_properties(src/native_lifts.c PROPERTIES COMPILE_DEFINITIONS RECOMP_HAVE_LIFTED_SHARED)
+endif()
 
 add_executable(${PROJECT_NAME} WIN32
     ${GAME_SOURCES}

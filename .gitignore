@@ -68,3 +68,6 @@ Thumbs.db
 
 # Local Python environment
 .venv/
+
+# Made from default.xbe by tools/generate_native.py
+src/native/

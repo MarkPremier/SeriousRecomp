@@ -303,8 +303,10 @@ void sub_0019F5E0(void)
  * separate host cores. Submit that pending work through the title's own
  * KickOff before blocking. Completion still comes from the executor's real
  * semaphore release; never advance the fence value here. */
+extern int native_d3d_block(uint32_t time), native_d3d_kick(void), native_d3d_without_chip(void);
 void sub_003098A0(void)
 {
+    if (native_d3d_block(GUEST32(g_esp + 4))) { g_esp += 12; return; }   /* native_d3d.c */
     uint32_t device = GUEST32(0x00313C48);
     uint32_t requested = GUEST32(g_esp + 4);
     if (device >= 0x10000 && device + 0x23C4 < 0x08000000 &&
@@ -341,6 +343,7 @@ extern void sub_00304F90(void);
 void sub_00309700(void)
 {
     uint32_t device = g_ecx;
+    if (native_d3d_kick()) { g_esp += 4; return; }
     uint32_t put = (GUEST32(device + KICK_FLAGS) & 4) ? GUEST32(device + 0x35C) : GUEST32(device);
     GUEST32(device + KICK_PUT) = put;
     if (!(GUEST32(device + KICK_FLAGS) & 0x2000)) {
@@ -370,6 +373,15 @@ void sub_00309700(void)
     }
     g_ecx = device;
     g_esp += 4; /* ret */
+}
+
+/* The write-combine flush by itself, before the library reads what the chip
+ * wrote. Without the chip there is nothing to flush and no register to ask. */
+extern void sub_003096D0_gen(void);
+void sub_003096D0(void)
+{
+    if (!native_d3d_without_chip()) { sub_003096D0_gen(); return; }
+    g_esp += 4;
 }
 
 /* XDK 4928's vblank handler, reached once its dispatcher (sub_0030B510) has
@@ -526,6 +538,121 @@ void recomp_icall_not_code_log(uint32_t va)
             (unsigned long long)g_icall_count);
     fflush(stderr);
 }
+
+/* Direct3D, native_d3d.c: defined there, listed here for the recompiler
+ * (--exclude-manual), which then writes the game's own code of each as
+ * sub_X_gen. */
+#define NATIVE_D3D(addr)
+NATIVE_D3D(00303F60)
+NATIVE_D3D(00304530)
+NATIVE_D3D(00304650)
+NATIVE_D3D(00304920)
+NATIVE_D3D(00304D50)
+NATIVE_D3D(00304F90)
+NATIVE_D3D(00304FD0)
+NATIVE_D3D(00305070)
+NATIVE_D3D(003050D0)
+NATIVE_D3D(00305190)
+NATIVE_D3D(00305330)
+NATIVE_D3D(003056F0)
+NATIVE_D3D(00305870)
+NATIVE_D3D(003063B0)
+NATIVE_D3D(003066B0)
+NATIVE_D3D(003066F0)
+NATIVE_D3D(00306730)
+NATIVE_D3D(00306780)
+NATIVE_D3D(003067F0)
+NATIVE_D3D(00306830)
+NATIVE_D3D(00306870)
+NATIVE_D3D(003068D0)
+NATIVE_D3D(00306940)
+NATIVE_D3D(00306A40)
+NATIVE_D3D(00306AA0)
+NATIVE_D3D(00306AF0)
+NATIVE_D3D(00306B50)
+NATIVE_D3D(00306BC0)
+NATIVE_D3D(00306C10)
+NATIVE_D3D(00306D20)
+NATIVE_D3D(00306D90)
+NATIVE_D3D(00306DD0)
+NATIVE_D3D(00307270)
+NATIVE_D3D(003077C0)
+NATIVE_D3D(00307850)
+NATIVE_D3D(003078E0)
+NATIVE_D3D(00307950)
+NATIVE_D3D(00307980)
+NATIVE_D3D(003079F0)
+NATIVE_D3D(00307A60)
+NATIVE_D3D(00307A80)
+NATIVE_D3D(00307AA0)
+NATIVE_D3D(00307B40)
+NATIVE_D3D(00307BC0)
+NATIVE_D3D(00307C10)
+NATIVE_D3D(00308380)
+NATIVE_D3D(003083E0)
+NATIVE_D3D(00308570)
+NATIVE_D3D(00308720)
+NATIVE_D3D(00308980)
+NATIVE_D3D(003097F0)
+NATIVE_D3D(003099E0)
+NATIVE_D3D(00309BB0)
+NATIVE_D3D(00309BD0)
+NATIVE_D3D(00309C50)
+NATIVE_D3D(00309C90)
+NATIVE_D3D(0030B0F0)
+NATIVE_D3D(0030BFF3)
+NATIVE_D3D(0030C056)
+NATIVE_D3D(0030C26B)
+NATIVE_D3D(0030C33A)
+NATIVE_D3D(0030C435)
+NATIVE_D3D(0030C468)
+NATIVE_D3D(0030C57D)
+NATIVE_D3D(0030C98F)
+NATIVE_D3D(0030DF70)
+NATIVE_D3D(003100F0)
+NATIVE_D3D(00310250)
+NATIVE_D3D(003102F0)
+NATIVE_D3D(00311100)
+NATIVE_D3D(00311310)
+NATIVE_D3D(00311510)
+NATIVE_D3D(003117E0)
+
+/* The sound without the sound chip, native_dsound.c. */
+NATIVE_D3D(003640C1)
+NATIVE_D3D(00367574)
+NATIVE_D3D(003676DE)
+NATIVE_D3D(00367C31)
+NATIVE_D3D(00367E54)
+NATIVE_D3D(003680DC)
+NATIVE_D3D(003685B5)
+NATIVE_D3D(003686C8)
+NATIVE_D3D(00368D78)
+NATIVE_D3D(00368E56)
+NATIVE_D3D(00368F3C)
+NATIVE_D3D(00369041)
+NATIVE_D3D(0036919F)
+NATIVE_D3D(00369295)
+NATIVE_D3D(003693AF)
+NATIVE_D3D(0036952B)
+NATIVE_D3D(003695EC)
+NATIVE_D3D(00369684)
+NATIVE_D3D(00369802)
+NATIVE_D3D(00369A09)
+NATIVE_D3D(00369CBF)
+NATIVE_D3D(00369E00)
+NATIVE_D3D(0036A294)
+NATIVE_D3D(0036A2FC)
+NATIVE_D3D(0036A57B)
+NATIVE_D3D(0036AA63)
+NATIVE_D3D(0036ABC4)
+NATIVE_D3D(0036AFA4)
+/* The controllers without the USB bus, native_input.c. */
+NATIVE_D3D(003A498F)
+NATIVE_D3D(003A4994)
+NATIVE_D3D(003A49B6)
+NATIVE_D3D(003A4A85)
+NATIVE_D3D(003A4ADB)
+NATIVE_D3D(003A4AE7)
 
 #include <stdlib.h>
 

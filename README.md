@@ -4,12 +4,22 @@ A static recompilation of **Serious Sam** (Xbox, 2002, USA) to native Windows,
 built with [sp00nznet/xboxrecomp](https://github.com/sp00nznet/xboxrecomp).
 
 The game's x86 code is translated to C and compiled into a Windows `.exe`;
-the Xbox kernel, GPU (NV2A) and audio (MCPX APU) are provided by the
-xboxrecomp runtime. **No game code or data is in this repository.** You need
+the Xbox kernel is provided by the xboxrecomp runtime, and the game's own
+Direct3D, DirectSound and controller libraries are replaced by native code
+that draws with Direct3D 12, Vulkan or Direct3D 11. No Xbox chip is emulated. **No game code or data is in this repository.** You need
 your own disc image, and the C code is generated from it on your machine.
 
 ## Status
 
+- **Native graphics, sound and controllers** (test build). The parts of the
+  Xbox libraries that touched the hardware are native code: `src/native_d3d.c`,
+  `src/native_dsound.c` and `src/native_input.c`. The old way, with emulated
+  chips behind the original libraries, is still there for comparison:
+  `RECOMP_NATIVE_GPU=0`, `RECOMP_NATIVE_SOUND=0`, `RECOMP_NATIVE_USB=0`.
+  `RECOMP_NATIVE_GPU=compare` runs both and reports any draw that differs.
+  The renderer is chosen on the PC settings page, or with
+  `RECOMP_RENDERER=d3d12`, `vulkan` or `d3d11`. Only the boot movie, the menus
+  and part of one level have been checked so far.
 - A new **Cheats** page is available directly from the main menu. Its
   **Show in pause menu** switch adds the same page to the single-player
   pause menu. Cheats default to off and choices are remembered separately

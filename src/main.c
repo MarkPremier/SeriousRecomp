@@ -217,11 +217,17 @@ static void print_guest_context(void *rip)
  *
  * Declared rather than included so this does not depend on src/apu being on
  * the include path. */
+extern int native_d3d_without_chip(void);          /* native_d3d.c */
+extern void nv2a_gpu_set_shadow_mode(int mode);     /* the renderer */
+extern void xbox_Nv2aNone(void);
 typedef struct MCPXAPUState MCPXAPUState;
 extern MCPXAPUState *mcpx_apu_init_standalone_mapped(uint8_t *ram_ptr,
     uint8_t *(*mapper)(uint64_t physical, uint32_t bytes));
 extern uint8_t *xbox_ApuPhysicalPointer(uint64_t physical, uint32_t bytes);
 extern MCPXAPUState *g_apu_state;
+extern int sam_native_usb(void), sam_native_sound(void);
+extern void sam_sound_service(void);
+extern MCPXAPUState *xbox_SoundCreate(void (*service)(void));     /* native_sound.h */
 extern bool apu_hook_handle_mmio(PCONTEXT ctx, uintptr_t fault_addr,
                                  uint32_t fault_xbox_va, int is_write);
 extern int xbox_OhciOwnsAddress(uint32_t xbox_va);
@@ -485,6 +491,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
     /* Step 2: Initialize Xbox memory layout */
     printf("Initializing Xbox memory layout...\n");
+    nv2a_gpu_set_shadow_mode(0);            /* shadow maps as the console has them, 16 bits deep */
+    if (native_d3d_without_chip()) xbox_Nv2aNone();
     if (!xbox_MemoryLayoutInit(xbe_data, xbe_size)) {
         MessageBoxA(NULL, "Failed to initialize Xbox memory layout.\n"
                     "The required virtual address range may be unavailable.",
@@ -497,7 +505,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     printf("Xbox memory mapped. Offset: 0x%llX\n", (unsigned long long)g_xbox_mem_offset);
 
     xbox_InputInit();
-    xbox_OhciInit();
+    if (!sam_native_usb()) xbox_OhciInit();             /* natively its driver never starts: native_input.c */
 
     /* Bring up the emulated APU.
      *
@@ -506,7 +514,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
      * and a model nothing traps into never sees a register. The APU walks
      * Xbox physical RAM to find voice and DSP buffers. The runtime stores
      * contiguous allocations in a separate bank, so DMA needs its mapper. */
-    if (getenv("RECOMP_AC97_READY")) {
+    if (sam_native_sound()) {        /* no chip: DirectSound's voices, mixed here (native_dsound.c) */
+        g_apu_state = xbox_SoundCreate(sam_sound_service);
+    } else if (getenv("RECOMP_AC97_READY")) {
         g_apu_state = mcpx_apu_init_standalone_mapped(
             (uint8_t *)xbox_GetMemoryBase(), xbox_ApuPhysicalPointer);
         fprintf(stderr, "[BOOT] emulated APU %s\n",
@@ -570,7 +580,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
      * (context + 0x1A4 == device + 0x2564), and perform pushbuffer fixups.
      * The ISR calls this same routine with ECX=context and one stack argument. */
     {
-        if (xbox_Nv2aSoftwareMethodHandler(0x0030B9C0u, 0x003167A0u) < 0)
+        if (!native_d3d_without_chip() && xbox_Nv2aSoftwareMethodHandler(0x0030B9C0u, 0x003167A0u) < 0)
             fprintf(stderr, "[BOOT] D3D software-method handler not registered\n");
     }
 

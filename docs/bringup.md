@@ -2684,3 +2684,39 @@ tuning and is unchanged. `pc_stick_test` now traces stick circles at several
 radii for every choice and requires a round result within 1% with
 directions preserved. All 16 CTests pass. The user repeated the doorway test
 at 10% and reported that the circle is better.
+
+## 2026-12-31: native Direct3D, DirectSound and controllers
+
+The toolkit is Turok's released multi-renderer one merged with Sam's fixes.
+Its native graphics queue, sound mixer and pads now stand in for the emulated
+NV2A, APU and OHCI. All three are on by default and can be switched off one by
+one (`RECOMP_NATIVE_GPU`, `RECOMP_NATIVE_SOUND`, `RECOMP_NATIVE_USB`).
+
+Where Sam's libraries (XDK 4928) differ from Turok's:
+
+- Visibility tests are real: Sam reads the counts for lens flares and models.
+  The queue has an operation for them, where Turok answers "all visible".
+- `sub_00304F90` is `IsBusy`. The film's thread draws a frame only when it
+  answers no, while the main thread sleeps until the film is over. The last
+  fence was queued but not sent, so it answered yes for ever and the boot
+  stopped on a black screen. It now sends what is waiting before it answers,
+  and `Swap` sends the whole frame. Without the second part every other film
+  frame was skipped (16 fps instead of 32).
+- A film can be presented before the first clear of a colour, and only that
+  clear opened the window. A native present opens it too.
+- `Clear` packs its colour for 16-bit targets, and always gives a rectangle.
+- Shadow maps stay 16 bits deep, as on the console: the renderer's exact ones,
+  on by default for Turok, are turned off in `main.c`.
+
+Checks. A compare run through the boot movie, the menus, the briefing and the
+start of Suburbs had 638,976 graphics events and one difference, the library's
+own clear at start-up. The same path was run without the chip on Direct3D 12,
+Direct3D 11 and Vulkan, and the pictures looked the same. With
+`RECOMP_SOUND_TRACE=1` both mixers report each buffer's pitch, volumes, bins,
+filter and placement: 121 of 122 sounds agree and the last could not be
+paired, and 1,366 of 1,371 reports are of the same sound on the same voice.
+Recordings of the two still differ by up to 3 dB or so in a few overlapping
+sounds; different start offsets are the likely reason, not proven.
+
+Not checked: other levels, multiplayer, split screen, and sounds that play an
+effect's output (none was seen; the log would say so).
