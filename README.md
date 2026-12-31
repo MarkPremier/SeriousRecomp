@@ -21,7 +21,11 @@ your own disc image, and the C code is generated from it on your machine.
   The renderer is chosen on the PC settings page, or with
   `RECOMP_RENDERER=d3d12`, `vulkan` or `d3d11`. Checked in the boot movie, the
   menus and short stretches of a few levels; multiplayer and split screen have
-  not been tried.
+  not been tried. The console's room echo (a different one for each kind of
+  place) is part of the native sound.
+- **Fewer hitches on a first start** (test build). The game brings a list of
+  the pixel shaders it needs (`src/shader_seed.c`) and prepares them while it
+  starts. `RECOMP_SHADER_SEED=0` is without it.
 - **Faster game logic** (test build). 618 of the busiest functions are
   translated a second time into plainer C (`tools/find_lifts.py`,
   `tools/generate_native.py`). With the frame limits off, two test scenes went
@@ -223,21 +227,10 @@ the boot movies and an NVIDIA driver crash seen while compiling shaders with
 an empty cache. Older firing and level-loading crashes have also been reported;
 the specific captured combat freeze is fixed, but other cases are not all
 confirmed resolved. Please keep reporting any recurrence with the session log.
-Walker shadows can appear faint or disappear as the view changes; whether
-this differs from the original Xbox game remains unconfirmed. In a copied
-Suburbs save, the visible walker's shadow passes the GPU depth test, but the
-native lighting path supplies only 26/255 strength. Its sunlight-mask samples
-are zero, and the live mask matches the original disc data. The shadow texture
-reduces average darkening further, to roughly 3%. See the bring-up notes for
-the depth, strength and lighting comparisons.
-
-Biomechanical walkers now use full blob-shadow strength on normal launches.
-No special launcher is needed. This is a visibility adjustment; original Xbox
-parity remains unverified. Set `RECOMP_WALKER_SHADOW_MIN=0` to restore the
-original lighting-dependent strength for comparison, or use a value from 0.1
-through 1.0 to choose a minimum. The old `tools\test-walker-shadows.cmd`
-launcher still works and explicitly selects full strength. This changes
-visibility, not the original sunlight mask.
+Enemy shadows are faint or missing wherever the enemy stands in shade, as on
+the console: the game gives a shadow the strength of the sunlight at the
+enemy's feet, from the level's own light map. Up to Beta v0.1.9 the big
+walkers were given full shadows everywhere; that is gone.
 
 ## What you need
 
@@ -477,8 +470,9 @@ the aspect ratio.
 Widescreen is Hor+: the vertical view is the console's
 and more is shown at the sides, with the world culled for the wider view, so
 nothing is missing at the edges. The HUD, menus, text and movies keep their 4:3
-shape in the middle. The front end (main menu and its pages) stays 4:3; a level
-and its pause menu use the chosen aspect.
+shape in the middle. The menus and NETRICSA's pages use the chosen aspect too:
+the page itself is the console's, and its green background goes on to both
+sides. At 4:3 nothing is different.
 Explicit `RECOMP_RENDER_SCALE`, `RECOMP_VSYNC` and `RECOMP_FPS_CAP` overrides win
 at launch and appear on the page. `RECOMP_PC_SETTINGS_FILE` selects a private
 graphics INI for tests; otherwise the controls INI path is shared.

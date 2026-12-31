@@ -2715,8 +2715,8 @@ Direct3D 11 and Vulkan, and the pictures looked the same. With
 `RECOMP_SOUND_TRACE=1` both mixers report each buffer's pitch, volumes, bins,
 filter and placement: 121 of 122 sounds agree and the last could not be
 paired, and 1,366 of 1,371 reports are of the same sound on the same voice.
-Recordings of the two still differ by up to 3 dB or so in a few overlapping
-sounds; different start offsets are the likely reason, not proven.
+Recordings of the two differed by up to 3 dB: the native mixer was without the
+effects program's reverb and crosstalk filter (see "the effects program" below).
 
 Not checked: other levels, multiplayer, split screen, and sounds that play an
 effect's output (none was seen; the log would say so).
@@ -2779,3 +2779,37 @@ compared equal to a known good copy.
 
 Not checked: multiplayer, split screen, whole levels, and Linux on a real
 graphics card.
+
+## 2026-12-31: the effects program, walker shadows, wide menus
+
+**The effects program.** `Data/dsstdfx.bin` is the XDK's standard image: an
+I3DL2 reverb and a crosstalk filter for the placed voices. The game picks one
+of 17 reverb presets (`0x4521D0`, 0x30 bytes each; the current one at
+`0x452530`) for the area the player is in. The first native sound left all of
+that out, and put half of each placed bin into the bass channel, which this
+image does not do. The program is now done in C (toolkit `native_effects.c`),
+with DirectSound's own settings. Against the image's program on the DSP
+interpreter: 6000 blocks at three levels, with a change of settings, no sample
+differs. Two faults of the interpreter came up on the way and are fixed there:
+the parallel `IFcc` was done whatever the condition, and `macr x1,y0,b` rounded
+the wrong value. Compare in the game with `RECOMP_NATIVE_SOUND=0`,
+`RECOMP_APU_WAV` and `RECOMP_APU_DSP_PROBE`.
+
+**Walker shadows.** A model's shadow is as strong as 0.9 of the light at its
+feet plus 0.1 (`0x223213`). In a building's shade that leaves a tenth: a rule
+of the game, the same on a console, and one point under a big walker decides
+for all of it. A workaround that drew them in full is gone again.
+
+**Wide menus.** The menu pages and NETRICSA's draw one green picture behind
+everything, `sub_001A5D00` with `0x47019C` or `0x47FEF0`. On a wide screen it
+is drawn three times, mirrored about a line 14 pixels inside its dark rim, and
+the strips of digits as one wider piece. The renderer moves the rest of the
+page to the middle as a whole (`nv2a_gpu_set_wide_layout`), 3D models and clip
+boxes too. A 3D view counts as the page's if the game did not widen it, which
+its scale shows: the NETRICSA logo is drawn in a full-screen view.
+
+**The first start.** `src/shader_seed.inc` has the 42 pixel shaders seen in the
+menus and seven levels; a last round through six of them added none. With an empty cache on
+Vulkan, 26 shaders came over a quarter of a second late without the list and 2
+with it. The game's own vertex programs are not in it, so three draws are about
+0.3 s late when the first level opens.

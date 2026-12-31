@@ -22,7 +22,7 @@ extern void xbox_KbmSetBinding(const char *target, const int *keys, int count);
 extern void xbox_KbmPulse(const char *target, int ms);
 extern int xbox_KbmInputDown(int key), xbox_KbmMenuWheel(void), xbox_KbmWheelNotches(void);
 extern int xbox_VideoActive(void), nv2a_gpu_frames_without_3d(void);
-extern void nv2a_gpu_set_wide_factor(float factor), nv2a_gpu_set_wide_title_fov(int on);
+extern void nv2a_gpu_set_wide_factor(float factor), nv2a_gpu_set_wide_title_fov(int on), nv2a_gpu_set_wide_layout(int on);
 extern int xbox_FramebufferKeyDown(int key), xbox_FramebufferMouseButton(int button);
 extern int xbox_FramebufferMouseClicks(int button), xbox_FramebufferMouseDelta(int *dx, int *dy);
 extern int xbox_FramebufferPointer(int *x, int *y, int *w, int *h);
@@ -869,13 +869,26 @@ static DWORD WINAPI movie_thread(LPVOID unused)
     }
 }
 
-/* Widescreen policy. The front end is drawn for 4:3 (its backdrop, and Sam's
- * head as a 3D model) and stays 4:3; a level, and the pause menu drawn over
- * it, use the Aspect ratio setting. The pages the pause menu opens (Options
- * and the rest) are full-screen front-end pages, with their own backdrop and
- * 3D bomb, so they are 4:3 as well. A level is running from the first frame
- * with no menu and no movie until the main menu comes back. */
+/* Widescreen policy. A level, and the pause menu drawn over it, use the Aspect
+ * ratio setting. So do the pages over the green backdrop (the front end's,
+ * the pause menu's Options and the rest, NETRICSA's): laid out for 4:3, they
+ * stay as they are in the middle, their models too (nv2a_gpu_set_wide_layout),
+ * and the backdrop goes on to both sides (sub_001A5D00 in recomp_manual.c).
+ * A page of the pause menu's without it (a question) is over the level, and as
+ * wide. Movies and what else fills a 4:3 screen stay 4:3. A level is running from
+ * the first frame with no menu and no movie until the main menu comes back. */
 static float view_wide = 1.0f;
+static volatile LONG page_drawn;       /* a backdrop, since play or a movie */
+static int page_wide;
+
+/* A page's backdrop is drawn. How far the screen goes on beside the middle
+ * 4:3, on each side and in its pixels, or 0. Loading a level draws NETRICSA's
+ * page only now and then, so a page stays one until something else shows. */
+int pc_controls_page_sides(void)
+{
+    InterlockedExchange(&page_drawn, 1);
+    return page_wide ? (int)ceilf((view_wide - 1.0f) * 320.0f) : 0;
+}
 
 static int guest_range(uint32_t address, uint32_t bytes)
 {
@@ -937,14 +950,19 @@ static void wide_frame_locked(void)
      * to slide away over the paused level, then clears it and play resumes.
      * That is still the pause menu on screen. The pages it opens are not. */
     int pause_menu = menu == PAUSE_MENU || (menu && menu == resume_page && from_menu == PAUSE_MENU);
-    /* NETRICSA's pages (the end-of-level statistics) are laid out for 4:3 as
-     * the menus are, so wide is play and the pause menu over it only. */
     /* Scripted camera views retain the console's framing. Their original
      * letterbox drawport is shorter than full screen, so gameplay's Hor+
      * projection hook cannot compensate for stretching the render target.
      * Use the existing 4:3 presentation path, which adds black side bars. */
     int cinematic = cinematic_camera_active() || xbox_VideoActive();
-    float wide = in_level && !cinematic && ((!menu && playing()) || pause_menu) ? pc_settings_aspect() * 3.0f / 4.0f : 1.0f;
+    int level = in_level && ((!menu && playing()) || pause_menu);
+    if (level || cinematic) InterlockedExchange(&page_drawn, 0);
+    int on_page = InterlockedCompareExchange(&page_drawn, 0, 0) != 0;
+    float wide = !cinematic && (level || on_page || (in_level && menu)) ? pc_settings_aspect() * 3.0f / 4.0f : 1.0f;
+    if (page_wide != (on_page && wide > 1.001f)) {
+        page_wide = !page_wide;
+        nv2a_gpu_set_wide_layout(page_wide);
+    }
     if (fabsf(wide - view_wide) > 0.0001f) {
         view_wide = wide;
         nv2a_gpu_set_wide_factor(wide);

@@ -8,10 +8,6 @@
 #include <xbox/xboxrecomp.h>
 #include "pc_controls.h"
 #include "pc_cheats.h"
-#include "pc_shadows.h"
-
-extern void sub_001BC270_gen(void);
-void sub_001BC270(void) { pc_shadows_simple(sub_001BC270_gen); }
 
 extern void sub_0007CF20_gen(void);
 extern void sub_0004C580_gen(void);
@@ -139,6 +135,75 @@ void sub_0002A089(void)
 #define PROJECTION_MIP_RATIO  0x188u
 #define PROJECTION_X_RATIO    0x18Cu
 #define GUESTF(va) (*(float *)((uintptr_t)g_xbox_mem_offset + (uint32_t)(va)))
+/* The 2D of a page over the green backdrop (pc_controls_page_sides) on a wide
+ * screen: x from -sides to 640 + sides is on it.
+ * sub_001A5D00 draws a picture into a box of a drawport (this): picture, box,
+ * colour, blend. sub_001A5080 does with the part of the picture to use and
+ * the four corners' colours as well. */
+extern void sub_001A5D00_gen(void);
+extern void sub_001A5080(void);
+extern int pc_controls_page_sides(void);
+#define PICTURE_BACKDROP 0x0047019Cu
+#define PICTURE_NETRICSA 0x0047FEF0u   /* the same picture, NETRICSA's */
+#define PICTURE_BAR      0x004701CCu   /* behind the title, up to the right edge */
+#define PICTURE_DIGITS   0x0047034Cu   /* the strips of digits that slide by, 1:1 */
+
+static void picture_part(uint32_t drawport, uint32_t picture, const int32_t box[4], const int32_t part[4], uint32_t colour, uint32_t blend)
+{
+    const uint32_t esp = g_esp, ebx = g_ebx, esi = g_esi, edi = g_edi, ebp = g_ebp, seh = g_seh_ebp;
+    const uint32_t width = GUEST32(drawport + 0x10);
+    const uint32_t boxes = g_esp - 32;
+    int i;
+    for (i = 0; i < 4; i++) {
+        GUEST32(boxes + 4 * i) = (uint32_t)box[i];
+        GUEST32(boxes + 16 + 4 * i) = (uint32_t)part[i];
+    }
+    const uint32_t argument[9] = {0, picture, boxes, boxes + 16, colour, colour, colour, colour, blend};
+    g_esp = boxes - sizeof argument;
+    for (i = 0; i < 9; i++) GUEST32(g_esp + 4 * i) = argument[i];
+    GUEST32(drawport + 0x10) = width + 4096;      /* it leaves out what begins past the right edge */
+    g_ecx = drawport;
+    sub_001A5080();
+    GUEST32(drawport + 0x10) = width;
+    g_esp = esp; g_ebx = ebx; g_esi = esi; g_edi = edi; g_ebp = ebp; g_seh_ebp = seh;
+}
+
+void sub_001A5D00(void)
+{
+    const uint32_t drawport = g_ecx, picture = GUEST32(g_esp + 4), at = GUEST32(g_esp + 8);
+    const uint32_t colour = GUEST32(g_esp + 12), blend = GUEST32(g_esp + 16);
+    const int32_t left = (int32_t)GUEST32(at), top = (int32_t)GUEST32(at + 4);
+    const int32_t right = (int32_t)GUEST32(at + 8), bottom = (int32_t)GUEST32(at + 12);
+    const uint32_t data = GUEST32(picture + 0x14);
+    const int32_t wide = data ? (int32_t)GUEST32(data + 0x20) : 0, high = data ? (int32_t)GUEST32(data + 0x24) : 0;
+    const int backdrop = picture == PICTURE_BACKDROP || picture == PICTURE_NETRICSA;
+    static int sides;
+    if (backdrop && left <= 0 && right >= 640) sides = pc_controls_page_sides();
+    else if (backdrop || (picture != PICTURE_BAR && picture != PICTURE_DIGITS)) { sub_001A5D00_gen(); return; }
+    if (sides <= 0 || wide <= 0) { sub_001A5D00_gen(); return; }
+    if (backdrop) {
+        /* Mirrored to the sides, from a little inside its dark rim (which also
+         * keeps the middle from counting as edge to edge, and so filling the
+         * screen by itself). */
+        const int32_t rim = 14, u = rim * wide / 640, reach = (rim + sides) * wide / 640;
+        const int32_t middle[4] = {rim, top, 640 - rim, bottom}, middle_part[4] = {u, 0, wide - u, high};
+        const int32_t before[4] = {-sides, top, rim, bottom}, before_part[4] = {u + reach, 0, u, high};
+        const int32_t after[4] = {640 - rim, top, 640 + sides, bottom}, after_part[4] = {wide - u, 0, wide - u - reach, high};
+        picture_part(drawport, picture, before, before_part, colour, blend);
+        picture_part(drawport, picture, middle, middle_part, colour, blend);
+        picture_part(drawport, picture, after, after_part, colour, blend);
+    } else if (picture == PICTURE_BAR) {
+        const int32_t box[4] = {left, top, right >= 640 ? right + sides : right, bottom}, part[4] = {0, 0, wide, high};
+        picture_part(drawport, picture, box, part, colour, blend);
+    } else {
+        /* It repeats, so one piece does for all of the screen. */
+        const int32_t box[4] = {-sides, top, 640 + sides, bottom}, part[4] = {-sides - left, 0, 640 + sides - left, high};
+        picture_part(drawport, picture, box, part, colour, blend);
+    }
+    g_eax = 0;
+    g_esp += 20;                                  /* thiscall, 4 arguments */
+}
+
 void sub_001D1C00(void)
 {
     uint32_t self = g_ecx;
@@ -629,6 +694,9 @@ NATIVE_D3D(003117E0)
 
 /* The sound without the sound chip, native_dsound.c. */
 NATIVE_D3D(003640C1)
+NATIVE_D3D(003671EE)
+NATIVE_D3D(00367358)
+NATIVE_D3D(00367401)
 NATIVE_D3D(00367574)
 NATIVE_D3D(003676DE)
 NATIVE_D3D(00367C31)

@@ -82,6 +82,9 @@ extern void xbox_SoundHeard(int voice, uint32_t events);
 #define SOUND_FINISHED 4u
 
 extern void sub_003640C1_gen(void);
+extern void sub_003671EE_gen(void);
+extern void sub_00367358_gen(void);
+extern void sub_00367401_gen(void);
 extern void sub_00367574_gen(void);
 extern void sub_003676DE_gen(void);
 extern void sub_00367E54_gen(void);
@@ -112,7 +115,7 @@ extern void sub_0036AA63_gen(void);
 extern void sub_0036ABC4_gen(void);
 extern void sub_0036AFA4_gen(void);
 extern recomp_func_t recomp_lookup_kernel(uint32_t xbox_va);
-extern void sub_00366376(void), sub_0036743B(void), sub_003675D7(void), sub_0036766B(void), sub_00368478(void);
+extern void sub_00363FDC(void), sub_00366376(void), sub_0036743B(void), sub_003675D7(void), sub_0036766B(void), sub_00368478(void);
 extern void sub_00368750(void), sub_00368A47(void), sub_00368AC9(void), sub_0036933E(void), sub_00369932(void);
 extern void sub_00369BEE(void), sub_0036A34E(void), sub_0036A43B(void), sub_0036A4EB(void), sub_0036AED7(void);
 void sub_00368F3C(void);
@@ -397,12 +400,82 @@ void sub_00367E54(void)   /* its DPC */
     sound_return(0, 0);
 }
 
+/* ---- the effects: a reverb for the place the listener is in, and the filter
+ * of the placed voices ----
+ * Their program is done in the toolkit (native_effects.c). What it is set to
+ * DirectSound works out itself from the I3DL2 listener the game picks for an
+ * area: it reads the settings, changes them, writes them back and tells the
+ * chip which words to fetch. Here they are kept in s_effect. */
+
+#define EFFECT_STATE 0x1CD8u               /* in the image: the reverb's words, then the filter's */
+#define REVERB_WORDS 0x22Au
+#define EFFECT_WORDS (REVERB_WORDS + 0x5Du)
+
+static uint8_t s_effect[EFFECT_WORDS * 4u];
+static uint32_t s_effect_first = EFFECT_WORDS, s_effect_end;      /* words changed since the last commit */
+
 void sub_003640C1(void)   /* DownloadEffectsImage(image, size, location, description) */
 {
+    const uint32_t self = sound_argument(0), image = sound_argument(1), size = sound_argument(2);
+    uint32_t location = sound_argument(3);
     const uint32_t description = sound_argument(4);
+    const uint8_t *from = (const uint8_t *)((uintptr_t)image + g_xbox_mem_offset);
     NATIVE_OR(sub_003640C1_gen);
+    if (size >= EFFECT_STATE + sizeof s_effect && xbox_SoundEffects(from, size)) {
+        memcpy(s_effect, from + EFFECT_STATE, sizeof s_effect);
+        s_effect[4 * 4] |= 1u;                                    /* started, as the program marks itself */
+        s_effect_first = EFFECT_WORDS;
+        s_effect_end = 0;
+    } else location = 0;                                          /* none: the listener's settings go nowhere */
+    CALL1(sub_00363FDC, M32(self + 8u), location);
     if (description) M32(description) = 0;
     sound_return(0, 5);
+}
+
+/* Where an effect's data is, or NULL. */
+static uint8_t *effect_data(uint32_t effect, uint32_t offset, uint32_t size)
+{
+    const uint32_t start = effect == 0 ? 0 : REVERB_WORDS * 4u, end = effect == 0 ? REVERB_WORDS * 4u : sizeof s_effect;
+    if (effect > 1u || offset > end - start || size > end - start - offset) return NULL;
+    return s_effect + start + offset;
+}
+
+void sub_00367401(void)   /* an effect's data(effect, from, to, size) */
+{
+    const uint32_t to = sound_argument(2), size = sound_argument(3);
+    const uint8_t *data = effect_data(sound_argument(0), sound_argument(1), size);
+    uint32_t i;
+    NATIVE_OR(sub_00367401_gen);
+    if (!data) { sound_return(0x88780032u, 4); return; }
+    for (i = 0; i < size; i++) M8(to + i) = data[i];
+    sound_return(0, 4);
+}
+
+void sub_00367358(void)   /* change it(effect, at, from, size, flags): 1, not before it is told to */
+{
+    const uint32_t from = sound_argument(2), size = sound_argument(3), flags = sound_argument(4);
+    uint8_t *data = effect_data(sound_argument(0), sound_argument(1), size);
+    uint32_t i, first, end;
+    NATIVE_OR(sub_00367358_gen);
+    if (!data) { sound_return(0x88780032u, 5); return; }
+    for (i = 0; i < size; i++) data[i] = M8(from + i);
+    first = (uint32_t)(data - s_effect) / 4u;
+    end = ((uint32_t)(data - s_effect) + size + 3u) / 4u;
+    if (flags & 1u) {
+        if (first < s_effect_first) s_effect_first = first;
+        if (end > s_effect_end) s_effect_end = end;
+    } else xbox_SoundEffectData(first, s_effect + first * 4u, end - first);
+    sound_return(0, 5);
+}
+
+void sub_003671EE(void)   /* the changes told of */
+{
+    NATIVE_OR(sub_003671EE_gen);
+    if (s_effect_end > s_effect_first)
+        xbox_SoundEffectData(s_effect_first, s_effect + s_effect_first * 4u, s_effect_end - s_effect_first);
+    s_effect_first = EFFECT_WORDS;
+    s_effect_end = 0;
+    sound_return(0, 2);
 }
 
 static void sound_queue_dpc(uint32_t ds)

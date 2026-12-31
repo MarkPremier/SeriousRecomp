@@ -71,13 +71,13 @@ set(GAME_SOURCES
     src/native_dsound.c
     src/native_input.c
     src/native_lifts.c
+    src/shader_seed.c
     src/texture_folder.c
     src/game_files.c
     src/pc_controls.c
     src/pc_settings.c
     src/pc_cheats.c
     src/pc_stick.c
-    src/pc_shadows.c
     # Add game-specific sources here, e.g.:
     # src/asset_loader.c
     # src/custom_renderer.c

@@ -125,6 +125,7 @@ extern int native_d3d_without_chip(void);          /* native_d3d.c */
 extern void nv2a_gpu_set_shadow_mode(int mode);     /* the renderer */
 extern void nv2a_gpu_set_occlusion_layer(float low, float high);
 extern void xbox_Nv2aNone(void);
+extern void shader_seed_start(void);                /* shader_seed.c */
 typedef struct MCPXAPUState MCPXAPUState;
 extern MCPXAPUState *mcpx_apu_init_standalone_mapped(uint8_t *ram_ptr,
     uint8_t *(*mapper)(uint64_t physical, uint32_t bytes));
@@ -524,8 +525,6 @@ static int guest_main(void)
     {
         extern void pc_controls_load(void);
         pc_controls_load();
-        extern void pc_shadows_load(void);
-        pc_shadows_load();
     }
     printf("Loading XBE...\n");
 
@@ -559,6 +558,7 @@ static int guest_main(void)
     printf("Initializing Xbox memory layout...\n");
     nv2a_gpu_set_shadow_mode(0);            /* shadow maps as the console has them, 16 bits deep */
     nv2a_gpu_set_occlusion_layer(0.5f, 0.93f);   /* the sky is from 0.9 to 1, the world up to 0.9, the weapon up to 0.1 */
+    shader_seed_start();
     if (native_d3d_without_chip()) xbox_Nv2aNone();
     if (!xbox_MemoryLayoutInit(xbe_data, xbe_size)) {
         MessageBoxA(NULL, "Failed to initialize Xbox memory layout.\n"

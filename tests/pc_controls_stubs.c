@@ -28,6 +28,9 @@ void sub_0007DBC0_gen(void) {}
 void sub_0002B6BE_gen(void) {++pc_menu_draw_calls;g_esp+=4;}
 float pc_controls_view_wide(void) {return 1.0f;}
 void sub_001D1C00_gen(void) {}
+int pc_controls_page_sides(void) {return 0;}
+void sub_001A5D00_gen(void) {}
+void sub_001A5080(void) {}
 void pc_cheats_player(void (*original)(void), void (*grant)(void)) {(void)grant;original();}
 void pc_cheats_damage(void (*original)(void)) {original();}
 void pc_cheats_receive_damage(void (*original)(void)) {original();}
@@ -39,8 +42,6 @@ void sub_000779D0_gen(void) {}
 void sub_001E6F00_gen(void) {}
 void sub_0007D770_gen(void) {}
 void sub_000CA160(void) {}
-void sub_001BC270_gen(void) {}
-void pc_shadows_simple(void (*original)(void)) {original();}
 
 /* Idle-handler handoff, separate from the real VP regression fixture. */
 typedef struct MCPXAPUState MCPXAPUState;

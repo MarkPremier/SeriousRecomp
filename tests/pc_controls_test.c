@@ -74,6 +74,7 @@ int nv2a_gpu_frames_without_3d(void){return frames_2d;}
 static float wide_set=1;
 void nv2a_gpu_set_wide_factor(float factor){wide_set=factor;}
 void nv2a_gpu_set_wide_title_fov(int on){(void)on;}
+static int layout_set;void nv2a_gpu_set_wide_layout(int on){layout_set=on;}
 float pc_settings_aspect(void){return 64.0f/27;}
 int xbox_FramebufferKeyDown(int key){return xbox_KbmInputDown(key);}
 int xbox_FramebufferMouseButton(int button){(void)button;return 0;}
@@ -432,7 +433,7 @@ int main(void)
         WORD(ACTIVE_MENU)=0x46C9B0;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==wide);
         WORD(ACTIVE_MENU)=0;action_ms=(LONG)GetTickCount();wide_frame();CHECK(wide_set==wide);
         WORD(ACTIVE_MENU)=PAUSE_MENU;pc_controls_menu_drawn();wide_frame();action_ms-=1000;
-        WORD(ACTIVE_MENU)=0x472568;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==1);
+        WORD(ACTIVE_MENU)=0x472568;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==wide && !layout_set);
         WORD(ACTIVE_MENU)=PAUSE_MENU;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==wide);
         WORD(ACTIVE_MENU)=MAIN_MENU;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==1);
         WORD(ACTIVE_MENU)=0;action_ms=(LONG)GetTickCount();wide_frame();CHECK(wide_set==wide);
@@ -453,6 +454,15 @@ int main(void)
         WORD(0x700204)=0;wide_frame();CHECK(wide_set==wide);
         WORD(0x700204)=0x700300;
         WORD(ACTIVE_MENU)=MAIN_MENU;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==1);
+        /* A page over the backdrop is as wide, its layout in the middle, until
+         * play or a movie; also with no menu (NETRICSA, a level loading). */
+        CHECK(!layout_set && pc_controls_page_sides()==0);
+        wide_frame();CHECK(wide_set==wide && layout_set==1 && pc_controls_page_sides()==249);
+        action_ms-=1000;WORD(ACTIVE_MENU)=0;wide_frame();CHECK(wide_set==wide && layout_set==1);
+        action_ms=(LONG)GetTickCount();wide_frame();CHECK(wide_set==wide && layout_set==0);
+        action_ms-=1000;pc_controls_page_sides();wide_frame();CHECK(wide_set==wide && layout_set==1);
+        video_active=1;wide_frame();CHECK(wide_set==1 && layout_set==0);
+        video_active=0;wide_frame();CHECK(wide_set==1 && layout_set==0);
         action_seen=0;
     }
     menu_draw_seen=0;WORD(ACTIVE_MENU)=0;

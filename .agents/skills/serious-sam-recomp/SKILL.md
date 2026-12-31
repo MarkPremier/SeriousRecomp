@@ -37,6 +37,10 @@ It is in active use by another agent, so **read it, but never modify it** (see
   unverified. See the latest bring-up audit and ignored JSON evidence.
   Installed executable remains v0.1.6-beta, SHA-256 beginning `1bc05fdb`.
 
+- **Walker shadow override removed (2026-12-31):** the user confirmed that a
+  real Xbox lacks those shadows too. Shadow strength follows the light at the
+  enemy's feet (`0x223213`); it is the game's rule. `pc_shadows.c` and its test
+  are gone; the entries below are history. Do not bring it back.
 - **Normal-launch walker shadows (2026-11-16):** the user still saw no shadows
   because Beta v0.1.5's ordinary executable left the override disabled. Its
   running-game log had no shadow-enable line. `pc_shadows_load` now defaults
@@ -504,7 +508,12 @@ Apply these from the start.
 13. **Widescreen is the engine's own Hor+.** `sub_001D1C00` (projection Prepare)
     is wrapped to widen the view; the toolkit only stretches
     (`nv2a_gpu_set_wide_title_fov`). Don't also enable the toolkit's projection
-    divide, and keep 2D (orthographic) draws in the middle 4:3.
+    divide, and keep 2D (orthographic) draws in the middle 4:3. Pages over the
+    green backdrop use `nv2a_gpu_set_wide_layout`: `sub_001A5D00` draws the
+    backdrop on to the sides and everything else stays in the middle.
+14. **The effects image matters.** `dsstdfx.bin` is the console's reverb and
+    crosstalk filter, done natively in the toolkit's `native_effects.c`. An
+    image with another program is refused and leaves the sound dry.
 
 ## Do not touch
 
