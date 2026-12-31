@@ -2813,3 +2813,35 @@ menus and seven levels; a last round through six of them added none. With an emp
 Vulkan, 26 shaders came over a quarter of a second late without the list and 2
 with it. The game's own vertex programs are not in it, so three draws are about
 0.3 s late when the first level opens.
+
+**Menu animations.** All go by the clock, none by the frame. Sam's moves are
+two tables of {time, animation, loop, fade, callback}: `0x3FC9E0` from the
+start (rises at 2 s, gets up at 10.8 s, knocks on the glass at 45 s with the
+sound at 46.75 s, at 60 s goes on to the second) and `0x3FC888` when a page
+closes. After 50 s without a press a movie plays, and the first starts again.
+A page change takes 0.5 s and starts with its sound. Against v0.1.9 every step
+and sound was on time.
+
+What moves in between was uneven: the engine's 50 ms tick (`sub_001A1DB0`, for
+the menus' models and for play) comes from the XDK's `timeSetEvent`, a thread
+over `KeSetTimerEx` and `KeQueryInterruptTime`. With Windows' 15.6 ms clock
+under those, ticks came 30 to 77 ms apart. Timers without a DPC now have a
+thread of their own on a high-resolution timer, and the interrupt time counts
+in 1 ms steps: 48 to 52 ms, in the menus and in play.
+
+Wide screens had single frames in the wrong shape, as the renderer changed it
+only at a flip: the first of the main menu, of a level, and after the pause
+menu. A change asked for before a frame's first draw now holds for that frame.
+Options sliding away over the pause menu, and NETRICSA in its first 250 ms, were
+laid out as the level. The bomb by the title is cut at the 4:3 edge as it
+slides in; its glow (`0x470244`) waits for it.
+
+The pause menu opened on Restart Level, not Continue Playing: play holds the
+mouse in the middle of the window, and the menu took that place for a move of
+the mouse. Where the pointer is as a page opens no longer selects.
+
+**Left as it is: a bright frame after the briefing.** `sub_0005C080` fades the
+briefing out for as long as 0.5 s have not passed, tested after the draw, and
+only the low byte of the fade is used. The last frame is past 255 (0x107, so
+7) and shows the briefing at full brightness, unless it falls in the 2 ms that
+make exactly 255. A fault of the game's own code, also in v0.1.9.

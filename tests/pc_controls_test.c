@@ -210,6 +210,14 @@ static void native_mouse_test(void)
     CHECK(menu_shortcuts(menu,found)==4);
     int before=sounds;
     uint32_t saved_regs[]={g_eax,g_ecx,g_edx,g_ebx,g_esi,g_edi,g_ebp,g_seh_ebp};
+    /* A pointer that rests on a row as the page opens, or as the window changes
+     * shape or it comes back, leaves the focus alone. */
+    px=200;py=179;native_mouse_frame();CHECK(WORD(row+GADGET_FOCUSED) && sounds==before);
+    native_mouse_frame();CHECK(WORD(row+GADGET_FOCUSED));
+    pw=641;px=201;native_mouse_frame();CHECK(WORD(row+GADGET_FOCUSED));
+    pw=640;px=200;native_mouse_frame();CHECK(WORD(row+GADGET_FOCUSED));
+    pointer_on=0;native_mouse_frame();pointer_on=1;px=202;native_mouse_frame();CHECK(WORD(row+GADGET_FOCUSED));
+    WORD(ACTIVE_MENU)=0;native_mouse_frame();WORD(ACTIVE_MENU)=menu;px=203;native_mouse_frame();CHECK(WORD(row+GADGET_FOCUSED));
     px=200;py=180;native_mouse_frame();
     CHECK(WORD(next+GADGET_FOCUSED) && !WORD(row+GADGET_FOCUSED) && sounds==before+1);
     CHECK(g_eax==saved_regs[0] && g_ecx==saved_regs[1] && g_edx==saved_regs[2] &&
@@ -455,14 +463,31 @@ int main(void)
         WORD(0x700204)=0x700300;
         WORD(ACTIVE_MENU)=MAIN_MENU;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==1);
         /* A page over the backdrop is as wide, its layout in the middle, until
-         * play or a movie; also with no menu (NETRICSA, a level loading). */
-        CHECK(!layout_set && pc_controls_page_sides()==0);
+         * play or a movie, from its first frame on; also with no menu
+         * (NETRICSA, a level loading). */
+        CHECK(!layout_set && pc_controls_page_sides()==249 && wide_set==wide && layout_set==1);
         wide_frame();CHECK(wide_set==wide && layout_set==1 && pc_controls_page_sides()==249);
         action_ms-=1000;WORD(ACTIVE_MENU)=0;wide_frame();CHECK(wide_set==wide && layout_set==1);
         action_ms=(LONG)GetTickCount();wide_frame();CHECK(wide_set==wide && layout_set==0);
         action_ms-=1000;pc_controls_page_sides();wide_frame();CHECK(wide_set==wide && layout_set==1);
         video_active=1;wide_frame();CHECK(wide_set==1 && layout_set==0);
         video_active=0;wide_frame();CHECK(wide_set==1 && layout_set==0);
+        /* The frame that closes the pause menu, before play's next tick. */
+        action_ms-=1000;WORD(ACTIVE_MENU)=PAUSE_MENU;pc_controls_menu_drawn();wide_frame();CHECK(wide_set==wide && !layout_set);
+        WORD(ACTIVE_MENU)=0;wide_frame();CHECK(wide_set==wide && !layout_set);
+        /* A page over the pause menu keeps its layout until it has slid away. */
+        WORD(ACTIVE_MENU)=0x472568;pc_controls_menu_drawn();pc_controls_page_sides();CHECK(layout_set==1);
+        WORD(ACTIVE_MENU)=PAUSE_MENU;WORD(LEAVING_MENU)=0x472568;pc_controls_menu_drawn();wide_frame();CHECK(layout_set==1);
+        WORD(LEAVING_MENU)=0;wide_frame();CHECK(wide_set==wide && !layout_set);
+        /* NETRICSA over a level, from the moment it turns on. */
+        {
+            const uint32_t game_was=WORD(GAME);
+            WORD(ACTIVE_MENU)=0;action_ms=(LONG)GetTickCount();wide_frame();CHECK(!layout_set);
+            WORD(GAME)=0x700400;WORD(0x700400+GAME_COMPUTER_STATE)=2;
+            pc_controls_page_sides();CHECK(layout_set==1);wide_frame();CHECK(layout_set==1);
+            WORD(0x700400+GAME_COMPUTER_STATE)=0;wide_frame();CHECK(wide_set==wide && !layout_set);
+            WORD(GAME)=game_was;
+        }
         action_seen=0;
     }
     menu_draw_seen=0;WORD(ACTIVE_MENU)=0;

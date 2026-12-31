@@ -33,6 +33,7 @@ extern void xbox_FramebufferSetMenuPointer(int on);
 #define PTR(a)      ((void *)((uintptr_t)g_xbox_mem_offset + (uint32_t)(a)))
 #define OPTIONS     0x00472568u
 #define ACTIVE_MENU 0x0047011Cu
+#define LEAVING_MENU 0x00470118u    /* while it slides away, or 0 */
 /* _pGame, and its NETRICSA state (the PC source's gm_csComputerState:
  * 0 off, 1 on, 2 turning on, 3 turning off), as NETRICSA's own code reads it. */
 #define GAME                0x0047F6C4u
@@ -886,7 +887,8 @@ static int page_wide;
  * page only now and then, so a page stays one until something else shows. */
 int pc_controls_page_sides(void)
 {
-    InterlockedExchange(&page_drawn, 1);
+    /* Now, not at the frame's end: its first frame is as wide as the rest. */
+    if (!InterlockedExchange(&page_drawn, 1) && GetCurrentThreadId() == main_thread) wide_frame();
     return page_wide ? (int)ceilf((view_wide - 1.0f) * 320.0f) : 0;
 }
 
@@ -955,8 +957,26 @@ static void wide_frame_locked(void)
      * projection hook cannot compensate for stretching the render target.
      * Use the existing 4:3 presentation path, which adds black side bars. */
     int cinematic = cinematic_camera_active() || xbox_VideoActive();
-    int level = in_level && ((!menu && playing()) || pause_menu);
-    if (level || cinematic) InterlockedExchange(&page_drawn, 0);
+    /* NETRICSA over a level is a page from the moment it turns on, though the
+     * last tick of play is not 250 ms ago yet, until it has slid away. */
+    uint32_t game = WORD(GAME);
+    int computer = game && WORD(game + GAME_COMPUTER_STATE) != 0;
+    int level = in_level && ((!menu && playing() && !computer) || pause_menu);
+    /* The frame that closes the pause menu, or a question over the level,
+     * comes before play's next tick: still the level. */
+    static DWORD over_level_ms;
+    static int over_level;
+    if (in_level && menu && (pause_menu || !InterlockedCompareExchange(&page_drawn, 0, 0))) {
+        over_level = 1;
+        over_level_ms = GetTickCount();
+    } else if (menu || !in_level || cinematic || computer || playing() || GetTickCount() - over_level_ms > 250) {
+        over_level = 0;
+    } else if (over_level) {
+        level = 1;
+    }
+    /* A page the pause menu opened is one until it has slid away, too. */
+    int page_leaves = pause_menu && WORD(LEAVING_MENU);
+    if ((level && !page_leaves) || cinematic) InterlockedExchange(&page_drawn, 0);
     int on_page = InterlockedCompareExchange(&page_drawn, 0, 0) != 0;
     float wide = !cinematic && (level || on_page || (in_level && menu)) ? pc_settings_aspect() * 3.0f / 4.0f : 1.0f;
     if (page_wide != (on_page && wide > 1.001f)) {
@@ -1162,7 +1182,10 @@ static void menu_key(uint32_t key)
 
 static void native_mouse_frame(void)
 {
-    static int last_x = -1, last_y = -1;
+    static int last_x, last_y, last_w, last_h;
+    static uint32_t last_menu;             /* the pointer was seen in, or 0 */
+    uint32_t was = last_menu;
+    last_menu = 0;
     uint32_t menu = shown_menu(), buttons[MAX_MENU_GADGETS], focused, hit;
     uint32_t shortcuts[MAX_MENU_GADGETS];
     int x, y, w, h, n;
@@ -1175,9 +1198,15 @@ static void native_mouse_frame(void)
             fprintf(stderr, "[MENU MOUSE] menu %08X: no pointer\n", menu);
         return;
     }
-    int moved = x != last_x || y != last_y;
+    /* Only the mouse moves the focus: play leaves the pointer in the middle of
+     * the window, which is on the pause menu's Restart Level. So where it is as
+     * a page opens, or as the window changes shape, is where it starts from. */
+    int moved = menu == was && w == last_w && h == last_h && (x != last_x || y != last_y);
+    last_menu = menu;
     last_x = x;
     last_y = y;
+    last_w = w;
+    last_h = h;
     if (!moved && !click && !right && !wheel) return;
     n = menu_buttons(menu, buttons, &focused);
     int shortcut_count = menu_shortcuts(menu, shortcuts);

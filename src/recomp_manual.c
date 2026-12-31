@@ -147,6 +147,9 @@ extern int pc_controls_page_sides(void);
 #define PICTURE_NETRICSA 0x0047FEF0u   /* the same picture, NETRICSA's */
 #define PICTURE_BAR      0x004701CCu   /* behind the title, up to the right edge */
 #define PICTURE_DIGITS   0x0047034Cu   /* the strips of digits that slide by, 1:1 */
+#define PICTURE_BOMB_STAR 0x0047022Cu  /* behind the bomb by the title */
+#define PICTURE_BOMB_GLOW 0x00470244u
+static int backdrop_sides;             /* of the page's last backdrop */
 
 static void picture_part(uint32_t drawport, uint32_t picture, const int32_t box[4], const int32_t part[4], uint32_t colour, uint32_t blend)
 {
@@ -177,9 +180,9 @@ void sub_001A5D00(void)
     const uint32_t data = GUEST32(picture + 0x14);
     const int32_t wide = data ? (int32_t)GUEST32(data + 0x20) : 0, high = data ? (int32_t)GUEST32(data + 0x24) : 0;
     const int backdrop = picture == PICTURE_BACKDROP || picture == PICTURE_NETRICSA;
-    static int sides;
-    if (backdrop && left <= 0 && right >= 640) sides = pc_controls_page_sides();
+    if (backdrop && left <= 0 && right >= 640) backdrop_sides = pc_controls_page_sides();
     else if (backdrop || (picture != PICTURE_BAR && picture != PICTURE_DIGITS)) { sub_001A5D00_gen(); return; }
+    const int32_t sides = backdrop_sides;
     if (sides <= 0 || wide <= 0) { sub_001A5D00_gen(); return; }
     if (backdrop) {
         /* Mirrored to the sides, from a little inside its dark rim (which also
@@ -202,6 +205,22 @@ void sub_001A5D00(void)
     }
     g_eax = 0;
     g_esp += 20;                                  /* thiscall, 4 arguments */
+}
+
+/* A picture about a point: drawport, picture, x, y, ... (cdecl). The bomb by
+ * the title slides in with its page, a model in a box that the game cuts at
+ * its 4:3 edge; on a wide screen the glow it hides showed there alone. Both
+ * pictures wait for the bomb, which is half in at the edge. */
+extern void sub_00028661_gen(void);
+void sub_00028661(void)
+{
+    const uint32_t picture = GUEST32(g_esp + 8);
+    if (backdrop_sides > 0 && (picture == PICTURE_BOMB_STAR || picture == PICTURE_BOMB_GLOW) && GUESTF(g_esp + 12) < 0.0f) {
+        g_eax = 0;
+        g_esp += 4;
+        return;
+    }
+    sub_00028661_gen();
 }
 
 void sub_001D1C00(void)
