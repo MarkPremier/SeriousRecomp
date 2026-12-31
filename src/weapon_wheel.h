@@ -13,6 +13,8 @@
 #define WHEEL_VERTICES 24576            /* more than a full wheel takes */
 #define WHEEL_FONT_WIDTH 512            /* the font's texture, the atlas' top left */
 #define WHEEL_FONT_HEIGHT 512
+#define WHEEL_LINES 512                 /* the scan lines' image, beside it: the wheel's square, a picture's height wide */
+#define WHEEL_LINES_LEFT 512
 #define WHEEL_PICTURE_WIDTH 256
 #define WHEEL_PICTURE_HEIGHT 192
 #define WHEEL_ATLAS_WIDTH (4 * WHEEL_PICTURE_WIDTH)
@@ -41,8 +43,8 @@ int weapon_wheel_load(uint32_t *atlas, WheelRead read, void *context, uint32_t *
  * shown by name. */
 void weapon_wheel_use_pictures(const uint32_t *atlas, uint32_t ids);
 
-/* Where in the atlas a weapon's picture is: in colour, for the chosen one, or
- * pale, for the others. */
+/* Where in the atlas a weapon's picture is: in colour, or pale, for one without
+ * ammunition. */
 void weapon_wheel_picture_place(int id, int pale, int *left, int *top);
 
 /* The place a stick at (x right, y up; -1 to 1) points to among `count`, the

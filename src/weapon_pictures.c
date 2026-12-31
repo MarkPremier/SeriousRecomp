@@ -387,11 +387,11 @@ static uint32_t draw_weapons(uint32_t *atlas, WheelRead read, void *context)
 int weapon_wheel_load(uint32_t *atlas, WheelRead read, void *context, uint32_t *drawn)
 {
     int width = 0, height = 0, y, ok = 0;
-    uint32_t *letters = load_picture(read, context, "Fonts\\Standard.tex", &width, &height);
+    uint32_t *letters = load_picture(read, context, "Fonts\\Boink.tex", &width, &height);
     uint8_t *font = NULL;
     size_t size;
     if (letters && width == WHEEL_FONT_WIDTH && height == WHEEL_FONT_HEIGHT &&
-            read(context, "Fonts\\Standard.fnt", &font, &size)) {
+            read(context, "Fonts\\Boink.fnt", &font, &size)) {
         for (y = 0; y < height; y++) memcpy(atlas + y * WHEEL_ATLAS_WIDTH, letters + y * width, (size_t)width * 4);
         ok = weapon_wheel_font(atlas, font, size);
     }

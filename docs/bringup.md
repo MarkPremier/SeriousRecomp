@@ -2853,6 +2853,11 @@ its drawing, over the renderer's overlay (`nv2a_gpu_overlay`), and
 `weapon_pictures.c` draws the fifteen pictures from `Models\Weapons\*_Item.bmc`
 and their textures in `Main.gro` (0.2 s, on a thread of its own).
 
+The look is the game's: NETRICSA's green panels and scan lines, the green boxes
+and coloured guns of `Textures\Interface\WeaponIcons`, and the menus' letters
+(`Fonts\Boink.fnt`: yellow with a red rim; its small letters are its capitals,
+drawn smaller). Green box: pointed to; yellow edge: in hand; red: no ammunition.
+
 **The switch is the game's own.** An action has room for a weapon's number:
 bits 16 to 20 of its buttons (+0x24), which `sub_00070810` fills from
 `ctl_bSelectWeapon` (`0x480498`) and `sub_00078E90` hands to the weapons. The PC

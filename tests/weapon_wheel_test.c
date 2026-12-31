@@ -24,8 +24,8 @@ static int read_file(void *context, const char *path, uint8_t **data, size_t *si
     const Out *from = NULL;
     size_t length;
     (void)context;
-    if (have_font && !strcmp(path, "Fonts\\Standard.fnt")) from = &font;
-    else if (!strcmp(path, "Fonts\\Standard.tex")) from = &letters;
+    if (have_font && !strcmp(path, "Fonts\\Boink.fnt")) from = &font;
+    else if (!strcmp(path, "Fonts\\Boink.tex")) from = &letters;
     else if (!strcmp(path, "Models\\Weapons\\Knife\\Knife_Item.bmc") || !strcmp(path, "Models\\Weapons\\Colt\\Colt_Item.bmc")) from = &model;
     else if (!strcmp(path, "a.bm")) from = &mesh;
     else if (!strcmp(path, "a.tex")) from = &skin;
@@ -55,7 +55,7 @@ static void files(void)
     static const uint16_t corners[6] = {0, 1, 2, 0, 2, 3};
     int i, k, s;
     font.size = 0;
-    bytes(&font, "FONN", 4); u32(&font, 2); u32(&font, 0); u32(&font, 0); bytes(&font, "DFNM", 4); name(&font, "Fonts\\Standard.tex");
+    bytes(&font, "FONN", 4); u32(&font, 2); u32(&font, 0); u32(&font, 0); bytes(&font, "DFNM", 4); name(&font, "Fonts\\Boink.tex");
     u32(&font, 34); u32(&font, 42);
     for (i = 0; i < 256; i++) { u32(&font, (uint32_t)(i % 15) * 34); u32(&font, (uint32_t)(i / 32) * 43); u32(&font, 0); u32(&font, 20); }
     texture(&letters, 512, 1);
