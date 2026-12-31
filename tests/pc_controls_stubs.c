@@ -19,6 +19,7 @@ void pc_controls_movie_frame(void) {}
 void pc_controls_menu_drawn(void) {}
 int pc_controls_input_begin(uint32_t profile) {(void)profile;return 0;}
 void pc_controls_input_end(void) {}
+uint32_t pc_controls_action_buttons(uint32_t player,uint32_t buttons) {(void)player;return buttons;}
 int pc_controls_action_begin(uint32_t player,uint32_t action,uint32_t saved[6]) {(void)player;(void)action;(void)saved;return 0;}
 void (*pc_controls_dispatch(uint32_t address))(void) {(void)address;return 0;}
 void sub_00030710_gen(void) {}

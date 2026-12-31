@@ -54,7 +54,7 @@ int pc_cheats_single_player(void) {
      * alone must not admit a multiplayer session. */
     return GetCurrentThreadId() == owner_thread && net && CW(net + 0x9CC + 0x10) == 1;
 }
-static uint32_t local_player(void) {
+uint32_t pc_cheats_local_player(void) {
     uint32_t net = network(), session, players, player;
     if (!pc_cheats_single_player()) return 0;
     session = CW(net + 0x14);
@@ -64,8 +64,8 @@ static uint32_t local_player(void) {
     player = CW(players + 4);
     return valid(player, 0x2AA0) && CW(player) == PLAYER_VT ? player : 0;
 }
-static int is_player(uint32_t p) { return p && p == local_player(); }
-static uint32_t weapons(uint32_t p) {
+static int is_player(uint32_t p) { return p && p == pc_cheats_local_player(); }
+uint32_t pc_cheats_weapons(uint32_t p) {
     uint32_t w = CW(p + 0x390);
     return valid(w, 0x348) && CW(w + 0x108) == p ? w : 0;
 }
@@ -143,7 +143,7 @@ void pc_cheats_player(void (*original)(void), void (*give_all)(void)) {
     if (values[CHEAT_AMMO]) CW(props + 0x50) = 1;
     if (values[CHEAT_HEALTH]) CF(p + 0xE8) = 200;
     if (values[CHEAT_ARMOR]) CF(p + 0x37C) = 200;
-    uint32_t w = weapons(p);
+    uint32_t w = pc_cheats_weapons(p);
     if (values[CHEAT_UNLOCK] && w && (granted_player != p || granted_weapons != w || (CW(w + 0x120) & 0x7FFF) != 0x7FFF)) {
         give_weapons(give_all, w); granted_player = p; granted_weapons = w;
     }
@@ -210,7 +210,7 @@ void pc_cheats_receive_damage(void (*original)(void)) {
 void pc_cheats_timer(void (*original)(void)) {
     uint32_t w = g_ecx, arg = g_esp + 4, caller = CW(g_esp);
     uint32_t saved = CW(arg);
-    if ((values[CHEAT_FIRE_RATE] || values[CHEAT_SNIPER]) && valid(w, 0x348) && is_player(CW(w + 0x108)) && weapons(CW(w + 0x108)) == w &&
+    if ((values[CHEAT_FIRE_RATE] || values[CHEAT_SNIPER]) && valid(w, 0x348) && is_player(CW(w + 0x108)) && pc_cheats_weapons(CW(w + 0x108)) == w &&
         caller >= 0xCA000 && caller < 0xE0000 && isfinite(CF(arg)) && CF(arg) > 0) {
         float delay = CF(arg);
         if (values[CHEAT_FIRE_RATE]) {

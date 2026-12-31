@@ -69,6 +69,8 @@ int main(void)
     pc_settings_step(PC_AF,1); /* saving a custom value preserves it */
     _putenv_s("RECOMP_RENDER_SCALE","");_putenv_s("RECOMP_FPS_CAP","");_putenv_s("RECOMP_VSYNC","");
     pc_settings_load(path);CHECK(scale==5 && limit==75);
+    CHECK(!pc_settings_weapon_wheel());pc_settings_step(PC_WEAPON_WHEEL,1);CHECK(pc_settings_weapon_wheel());
+    pc_settings_load(path);CHECK(pc_settings_weapon_wheel());pc_settings_step(PC_WEAPON_WHEEL,-1);CHECK(!pc_settings_weapon_wheel());
     CHECK(!pc_settings_quick_save());pc_settings_step(PC_QUICK_SAVE,1);CHECK(pc_settings_quick_save());
     pc_settings_step(PC_VIDEO_DEFAULTS,1);CHECK(!pc_settings_quick_save());CHECK(scale==0 && limit==0 && samples==1 && anisotropy==16 && interval==0 && !occlusion && !texture_mode);
     WritePrivateProfileStringA("pc_settings","resolution","garbage",path);

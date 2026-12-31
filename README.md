@@ -33,7 +33,8 @@ your own disc image, and the C code is generated from it on your machine.
   runs the ordinary code; `RECOMP_LIFT_VERIFY=<n>` runs both and reports
   differences.
 - **New PC settings, all off by default**: DLAA and Temporal anti-aliasing,
-  ambient occlusion, custom textures, and quick save / load on F5 / F9.
+  ambient occlusion, custom textures, quick save / load on F5 / F9, and a
+  [weapon wheel](#weapon-wheel).
 - A new **Cheats** page is available directly from the main menu. Its
   **Show in pause menu** switch adds the same page to the single-player
   pause menu. Cheats default to off and choices are remembered separately
@@ -409,6 +410,7 @@ stick turns the view smoothly (the game turns sideways twice as fast as up/down)
 | Favourite weapon 1 / 2 | 1 / 2 |
 | Third-person view | H |
 | Pause / Start | Escape |
+| Weapon wheel (while its PC setting is on) | Q, held |
 
 Escape, Enter, Space or a left click skips a movie, as Start does on a pad.
 Menus always keep arrows/WASD, Enter/Space to select and Escape/Backspace to
@@ -460,6 +462,7 @@ and are saved in `[pc_settings]` in `serious_sam_settings.ini` beside the exe.
 | Ambient occlusion | Off, Subtle, Medium, Strong: soft contact shadows on the world |
 | Textures | Original, Custom, Export |
 | Quick save / load | Off, F5 / F9 |
+| Weapon wheel | Off, On |
 | Renderer | DirectX 12, Vulkan, DirectX 11; after a restart |
 
 Defaults retain automatic resolution and aspect, windowed display, VSync off
@@ -483,6 +486,21 @@ This is the game's own quick save, which the Xbox version still contains but
 gives no button. With the setting on, F5 saves and F9 loads the last one while
 you play. A key you have bound to an action does that action instead. The files
 go with the player's other saves.
+
+### Weapon wheel
+
+With the setting on, hold the left bumper (Black on an Xbox controller) or Q in
+single player: the weapons you have appear in a ring with their ammunition.
+Point with the right stick or the mouse and let go to switch. Letting go
+without pointing anywhere changes nothing. Weapons without ammunition are faint
+and cannot be chosen. The game goes on meanwhile, but the view stays still.
+
+Black no longer reaches the game in play then. In the first three controller
+layouts it does what clicking a stick does too (use and sniper zoom); in the
+fourth it is a favourite weapon, which the wheel takes the place of.
+
+The pictures are drawn from the game's own weapon models as it starts, so
+nothing of the game is in this repository or the download.
 
 ### Custom textures
 

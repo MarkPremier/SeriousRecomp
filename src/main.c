@@ -47,6 +47,7 @@
 #include <string.h>
 #include <math.h>
 #include "game_files.h"
+#include "pc_wheel.h"
 
 /* xboxrecomp runtime headers */
 #include <xbox/xboxrecomp.h>
@@ -543,6 +544,7 @@ static int guest_main(void)
     /* Step 1: Load XBE */
     if (!game_files_locate(YOUR_GAME_DIR, s_game_dir, sizeof s_game_dir)) return 1;
     _putenv_s("RECOMP_GAME_DIR", s_game_dir);
+    pc_wheel_start(s_game_dir);
     snprintf(s_xbe_path, sizeof s_xbe_path, "%s" HOST_SEPARATOR "default.xbe", s_game_dir);
     snprintf(s_save_dir, sizeof s_save_dir, "%s" HOST_SEPARATOR "saves", s_game_dir);
     fprintf(stderr, "[BOOT] game files: %s\n", s_game_dir);

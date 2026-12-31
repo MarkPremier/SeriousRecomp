@@ -2845,3 +2845,30 @@ briefing out for as long as 0.5 s have not passed, tested after the draw, and
 only the low byte of the fade is used. The last frame is past 255 (0x107, so
 7) and shows the briefing at full brightness, unless it falls in the 2 ms that
 make exactly 255. A fault of the game's own code, also in v0.1.9.
+
+## 2027-01-01: a weapon wheel
+
+Off by default (`weapon_wheel`). `pc_wheel.c` is its control, `weapon_wheel.c`
+its drawing, over the renderer's overlay (`nv2a_gpu_overlay`), and
+`weapon_pictures.c` draws the fifteen pictures from `Models\Weapons\*_Item.bmc`
+and their textures in `Main.gro` (0.2 s, on a thread of its own).
+
+**The switch is the game's own.** An action has room for a weapon's number:
+bits 16 to 20 of its buttons (+0x24), which `sub_00070810` fills from
+`ctl_bSelectWeapon` (`0x480498`) and `sub_00078E90` hands to the weapons. The PC
+game's number keys set it; no Xbox layout does. The number goes into the
+tick's action (`sub_0007DBC0`), not into `ctl_bSelectWeapon`: actions are built
+every frame and carried out every tick (50 ms), and only the last one built
+counts, so a number set for one build was lost nearly every time.
+
+**Ammunition and order** are the game's: counts at +0x300 to +0x340 of the
+weapons, how much a shot takes from `sub_000CA520` (the double shotgun needs two
+shells), and the ring in the order of Next weapon (`0x3B02DC`).
+
+Black is kept from the game while the option is on and a level is played.
+Layouts 1 to 3 have use and zoom (`0x1220`) on a stick's button too (the default
+one checked in play); layout 4 has a favourite weapon on it.
+
+Played with a scripted pad on Direct3D 12, Vulkan and Direct3D 11, at 4:3, 16:9
+and 21:9: chosen weapons came, a tap while turning and a menu opened over the
+wheel changed nothing, and with the option off Black does what it did.

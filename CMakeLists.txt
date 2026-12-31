@@ -78,6 +78,10 @@ set(GAME_SOURCES
     src/pc_settings.c
     src/pc_cheats.c
     src/pc_stick.c
+    src/pc_wheel.c
+    src/weapon_wheel.c
+    src/weapon_pictures.c
+    src/gro_files.c
     # Add game-specific sources here, e.g.:
     # src/asset_loader.c
     # src/custom_renderer.c

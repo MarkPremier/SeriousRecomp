@@ -88,6 +88,10 @@ void pc_settings_value(int row,char *out,size_t size){(void)row;snprintf(out,siz
 void pc_settings_step(int row,int direction){(void)row;(void)direction;}
 void pc_settings_poll(void){}
 int pc_settings_quick_save(void){return 0;}
+static int wheel_key,wheel_play,wheel_choice,wheel_open,wheel_updates;
+void pc_wheel_update(int key,int play){wheel_key=key;wheel_play=play;++wheel_updates;}
+void pc_wheel_look(int *dx,int *dy){*dx=*dy=0;if(!wheel_open)xbox_FramebufferMouseDelta(dx,dy);}
+int pc_wheel_choice(void){int n=wheel_choice;wheel_choice=0;return n;}
 
 static void clear_axes(void){memset(PTR(0x480468),0,12*4);}
 static void close_enough(float value,float expected){CHECK(fabsf(value-expected)<0.00001f);}
@@ -323,6 +327,23 @@ int main(void)
     for(int i=0;i<10;++i){clear_axes();mouse_dx=10;pc_controls_input_begin(profile);total+=FLOAT(0x480484);pc_controls_input_end();}
     clear_axes();mouse_dx=100;pc_controls_input_begin(profile);close_enough(FLOAT(0x480484),total);pc_controls_input_end();
     clear_axes();invert_y=1;mouse_dy=-10;pc_controls_input_begin(profile);close_enough(FLOAT(0x480488),-1);pc_controls_input_end();
+    /* The weapon wheel: its choice is one action's weapon number, with or
+     * without the keyboard; its key and whether a level is played reach it. */
+    invert_y=0;wheel_choice=13;clear_axes();CHECK(pc_controls_input_begin(profile));pc_controls_input_end();CHECK(wheel_play && wheel_choice==13);
+    {
+        const uint32_t sam=0x700300;
+        WORD(sam)=0x3ABCD0;WORD(0x700000+0x9CC+0x10)=1;CHECK(pc_cheats_local_player()==sam);
+        CHECK(sam && pc_controls_action_buttons(sam+4,0x30005)==0x30005 && wheel_choice==13);
+        CHECK(pc_controls_action_buttons(sam,0x30005)==0xD0005 && pc_controls_action_buttons(sam,0x30005)==0x30005);
+        enabled=0;wheel_choice=4;CHECK(!pc_controls_input_begin(profile) && wheel_play);
+        CHECK(pc_controls_action_buttons(sam,0)==0x40000 && !pc_controls_action_buttons(sam,0));enabled=1;
+    }
+    down['Q']=1;pc_controls_input_begin(profile);pc_controls_input_end();CHECK(wheel_key==1);
+    blocked[WEAPON_WHEEL]=1;pc_controls_frame();CHECK(!wheel_key);down['Q']=0;pc_controls_frame();CHECK(!wheel_key && !blocked[WEAPON_WHEEL]);
+    down['Q']=1;pc_controls_frame();CHECK(wheel_key==1);down['Q']=0;
+    wheel_open=1;mouse_dx=50;clear_axes();pc_controls_input_begin(profile);CHECK(FLOAT(0x480484)==0);pc_controls_input_end();wheel_open=0;mouse_dx=0;
+    WORD(ACTIVE_MENU)=OPTIONS;pc_controls_menu_drawn();CHECK(!pc_controls_input_begin(profile));CHECK(!wheel_play);WORD(ACTIVE_MENU)=0;invert_y=1;
+    follow_mode();
     blocked[JUMP]=1;down[VK_SPACE]=1;clear_axes();pc_controls_input_begin(profile);close_enough(FLOAT(0x480478),0);pc_controls_input_end();
     down[VK_SPACE]=0;pc_controls_input_begin(profile);pc_controls_input_end();CHECK(!blocked[JUMP]);
     down[VK_SPACE]=1;clear_axes();pc_controls_input_begin(profile);close_enough(FLOAT(0x480478),1);pc_controls_input_end();

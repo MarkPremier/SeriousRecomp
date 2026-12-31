@@ -8,6 +8,7 @@
 #include "pc_settings.h"
 #include "pc_stick.h"
 #include "pc_cheats.h"
+#include "pc_wheel.h"
 #include <xbox/xboxrecomp.h>
 
 extern ptrdiff_t g_xbox_mem_offset;
@@ -131,6 +132,7 @@ enum {
     FAVORITE2,
     THIRD_PERSON,
     PAUSE,
+    WEAPON_WHEEL,
     BIND_COUNT
 };
 static const struct {
@@ -154,6 +156,7 @@ static const struct {
         {"favorite_2", "Favourite weapon 2", '2', 0x480524},
         {"third_person", "Third-person view", 'H', 0x480548},
         {"pause", "Pause", VK_ESCAPE, 0},
+        {"weapon_wheel", "Weapon wheel", 'Q', 0},     /* with it on in PC Settings */
 };
 enum { SPEED_ROW = BIND_COUNT, INVERT_ROW, DEADZONE_ROW, DEFAULTS_ROW, ROW_COUNT };
 /* The page's BACK button is the stop after the last row, so up/down (keys or a
@@ -204,7 +207,8 @@ static int selected_setting;
 static uint32_t settings_back;
 /* As on the controls page, BACK is the stop after the last setting. */
 #define SETTINGS_BACK PC_SETTINGS_ROWS
-#define SETTINGS_PITCH 20
+#define SETTINGS_TOP   134
+#define SETTINGS_PITCH 19
 static uint32_t quit_entry, quit_page, quit_choices[2];
 static int quit_selected;
 static void build_cheats(void), cheats_entries_frame(void), cheats_frame(void), open_cheats(void), cheats_key(void);
@@ -213,6 +217,7 @@ static int cheats_in_frontend = 1;
 static void build_quit(void), quit_frame(void), open_quit(void), quit_key(void);
 static void quit_yes(void), quit_no(void);
 static void quit_desktop(void);
+static void wheel_frame(void);
 static void update_settings_page(void), open_settings_page(void), settings_key(void), settings_frame(void);
 static int selected, scroll, capturing = -1, menu_mode = -1;
 static unsigned char previous[0x108], blocked[BIND_COUNT];
@@ -372,6 +377,9 @@ void pc_controls_load(void)
         GetPrivateProfileStringA("pc_controls", actions[i].name, "", text, sizeof text, ini);
         int key = named_key(text);
         keys[i] = key >= 0 ? key : actions[i].key;
+        /* Settings from before there was a wheel: its key may have a use. */
+        for (int k = 0; i == WEAPON_WHEEL && key < 0 && k < i; ++k)
+            if (keys[k] == keys[i]) keys[i] = 0;
     }
     speed = (int)GetPrivateProfileIntA("pc_controls", "mouse_speed", 5, ini);
     if (speed < 1 || speed > 10) speed = 5;
@@ -565,8 +573,8 @@ void pc_controls_build_menu(void)
     snprintf((char *)PTR(settings_page + SCREEN_TITLE_TEXT), TEXT_SIZE, "PC Settings");
     if (!button(settings_page, "PC SETTINGS", 90, 88, 1.05f)) return;
     for (int i = 0; i < PC_SETTINGS_ROWS; ++i) {
-        setting_rows[i] = button(settings_page, pc_settings_label(i), 90, 137 + i * (float)SETTINGS_PITCH, 0.5f);
-        setting_values[i] = button(settings_page, "", 410, 137 + i * (float)SETTINGS_PITCH, 0.5f);
+        setting_rows[i] = button(settings_page, pc_settings_label(i), 90, SETTINGS_TOP + i * (float)SETTINGS_PITCH, 0.5f);
+        setting_values[i] = button(settings_page, "", 410, SETTINGS_TOP + i * (float)SETTINGS_PITCH, 0.5f);
         if (!setting_rows[i] || !setting_values[i]) return;
     }
     if (!button(settings_page, "Changes apply at once; Renderer after a restart", 90, 384, 0.43f) ||
@@ -1314,6 +1322,17 @@ int pc_controls_action_begin(uint32_t player, uint32_t action, uint32_t saved[6]
     return 1;
 }
 
+/* The weapon chosen in the wheel goes into the tick's own action, as the
+ * game's builder has it (bits 16 to 20 of the buttons). Not through the
+ * builder: that runs every frame and the last one before a tick counts, so a
+ * number that was there for one frame was mostly never carried out. */
+uint32_t pc_controls_action_buttons(uint32_t player, uint32_t buttons)
+{
+    int weapon;
+    if (player != pc_cheats_local_player() || !(weapon = pc_wheel_choice())) return buttons;
+    return (buttons & ~0x1F0000u) | (uint32_t)weapon << 16;
+}
+
 void pc_controls_frame(void)
 {
     if (GetCurrentThreadId() != main_thread) return;
@@ -1328,6 +1347,7 @@ void pc_controls_frame(void)
     follow_mode();
     keyboard_frame();
     pc_settings_poll();
+    wheel_frame();
     if (cheats_page && shown_menu() == cheats_page) {
         if (capturing >= 0) cancel_capture();
         cheats_frame();
@@ -1583,11 +1603,11 @@ static void settings_frame(void)
         }
         float gx = (x - ((float)w - view_w) / 2) * 640 / view_w;
         float gy = (y - ((float)h - view_h) / 2) * 480 / view_h;
-        int row = (int)((gy - 144) / SETTINGS_PITCH);
+        int row = (int)((gy - (SETTINGS_TOP + 7)) / SETTINGS_PITCH);
         if (gx >= 495 && gx <= 610 && gy >= 390 && gy < 425) {
             if (x != pointer_x || y != pointer_y) selected_setting = SETTINGS_BACK;
             if (click) call(sub_0002B52A, 0, NULL, 0);
-        } else if (gx >= 75 && gx <= 630 && gy >= 144 && gy < 144 + PC_SETTINGS_ROWS * SETTINGS_PITCH &&
+        } else if (gx >= 75 && gx <= 630 && gy >= SETTINGS_TOP + 7 && gy < SETTINGS_TOP + 7 + PC_SETTINGS_ROWS * SETTINGS_PITCH &&
                  (x != pointer_x || y != pointer_y || click || right)) {
             selected_setting = row;
             if (click || right) pc_settings_step(row, right ? -1 : 1);
@@ -1602,6 +1622,17 @@ static void settings_frame(void)
     }
     if (selected_setting != old_selected) menu_change_sound();
     update_settings_page();
+}
+
+/* From each tick and each frame; a key held since a menu does not open it. */
+static void wheel_frame(void)
+{
+    if (GetCurrentThreadId() != main_thread) return;
+    int down = enabled && physical_down(keys[WEAPON_WHEEL]);
+    if (!down) blocked[WEAPON_WHEEL] = 0;
+    uint32_t game = WORD(GAME);
+    pc_wheel_update(down && !blocked[WEAPON_WHEEL], capturing < 0 && !shown_menu() && playing() && !xbox_VideoActive() &&
+                                                        !(game && WORD(game + GAME_COMPUTER_STATE)) && !WORD(BRIEFING));
 }
 
 int pc_controls_input_begin(uint32_t profile)
@@ -1619,7 +1650,8 @@ int pc_controls_input_begin(uint32_t profile)
     if (GetCurrentThreadId() == main_thread) wide_frame();
     follow_mode();
     if (!shown_menu()) keyboard_frame();
-    if (!enabled || capturing >= 0 || shown_menu() || profile < 0x10000 || profile > 0x07FFFFC0 ||
+    wheel_frame();
+    if (capturing >= 0 || shown_menu() || profile < 0x10000 || profile > 0x07FFFFC0 ||
         WORD(profile + 0x38) != 0)
         return 0;
     /* The original action builder returns early without consuming controls
@@ -1627,6 +1659,7 @@ int pc_controls_input_begin(uint32_t profile)
     uint32_t net = WORD(0x4A2AE0), session = net ? WORD(net + 0x14) : 0,
              players = session ? WORD(session + 0x10) : 0;
     if (!players || !WORD(players) || !WORD(players + 4)) return 0;
+    if (!enabled) return 0;
     for (int i = FIRE; i < PAUSE; ++i) saved_buttons[i - FIRE] = WORD(actions[i].address);
     for (int i = 0; i < PAUSE; ++i) {
         int down = xbox_KbmInputDown(keys[i]);
@@ -1641,8 +1674,8 @@ int pc_controls_input_begin(uint32_t profile)
                 WORD(actions[i].address) = 1;
         }
     }
-    int dx = 0, dy = 0;
-    xbox_FramebufferMouseDelta(&dx, &dy);
+    int dx, dy;
+    pc_wheel_look(&dx, &dy);
     /* The delta piles up whenever this does not run -- NETRICSA pages, the
      * outro, loading -- and the first tick back in play turned Sam by all of
      * it: steering the pointer to Continue on the statistics started the

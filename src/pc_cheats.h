@@ -14,6 +14,9 @@ void pc_cheats_value(int row, char *out, size_t size);
 void pc_cheats_step(int row, int direction);
 int pc_cheats_pause_menu(void);
 int pc_cheats_single_player(void);
+/* The player of a single player game, and its weapons (CPlayerWeapons); 0: none. */
+uint32_t pc_cheats_local_player(void);
+uint32_t pc_cheats_weapons(uint32_t player);
 void pc_cheats_frontend(int main_menu);
 void pc_cheats_player(void (*original)(void), void (*give_all)(void));
 void pc_cheats_damage(void (*original)(void));

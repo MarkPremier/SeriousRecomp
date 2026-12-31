@@ -78,7 +78,7 @@ int main(void) {
     g_esp=sp;give_weapons(sub_000CA160,w);CHECK(CW(w+0x120)==0x7FFF && g_esp==sp);
     for(uint32_t a=0x300;a<=0x340;a+=8)CHECK(CW(w+a)==a);
     CW(w+0x120)=0;
-    CHECK(pc_cheats_single_player() && local_player()==p);
+    CHECK(pc_cheats_single_player() && pc_cheats_local_player()==p);
     HANDLE thread=CreateThread(NULL,0,other_thread,NULL,0,NULL);CHECK(thread);WaitForSingleObject(thread,INFINITE);CloseHandle(thread);
     frame();CHECK(CF(p+0xE8)==100 && CF(p+0x37C)==0 && !grants);
     for(int i=CHEAT_HEALTH;i<CHEAT_RESET;++i)values[i]=1;
@@ -125,7 +125,7 @@ int main(void) {
     g_ecx=w;g_esp=sp;CW(sp)=0xDB9C2;CF(sp+4)=1;pc_cheats_timer(timer);CHECK(timer_value==1);
     CW(net+0x9CC+0x10)=1;CW(p+0x3F0)=0x660000;frame();CHECK(CF(p+0x37C)==20);CW(p+0x3F0)=0;
     CF(p+0xE8)=0;frame();CHECK(CF(p+0xE8)==0);CF(p+0xE8)=100;
-    CW(0x650004)=0xFFFFFFFC;CHECK(!local_player());CW(0x650004)=p;
+    CW(0x650004)=0xFFFFFFFC;CHECK(!pc_cheats_local_player());CW(0x650004)=p;
     /* Reset/persistence, wrapping multipliers and scoped frontend unlocks. */
     pc_cheats_step(CHEAT_RESET,1);for(int i=CHEAT_HEALTH;i<CHEAT_RESET;++i)CHECK(!values[i]);
     g_ecx=w;g_esp=sp;CW(sp)=0xDB9C2;CF(sp+4)=0.01f;pc_cheats_timer(timer);CHECK(timer_value==0.01f);

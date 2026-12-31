@@ -66,6 +66,7 @@ static const struct {
         {"ambient_occlusion", "Ambient occlusion", occlusions, COUNT(occlusions), 0},
         {"textures", "Textures", textures, COUNT(textures), 0},
         {"quick_save", "Quick save / load", quick_saves, COUNT(quick_saves), 0},
+        {"weapon_wheel", "Weapon wheel", switches, COUNT(switches), 0},
         {"renderer", "Renderer", renderers, COUNT(renderers), 0},
 };
 static int choices[PC_VIDEO_DEFAULTS], observed_fullscreen;
@@ -76,6 +77,7 @@ static int custom_hz = -3;
 static char settings_ini[MAX_PATH];
 
 int pc_settings_quick_save(void) { return choices[PC_QUICK_SAVE]; }
+int pc_settings_weapon_wheel(void) { return choices[PC_WEAPON_WHEEL]; }
 
 const char *pc_settings_label(int row)
 {

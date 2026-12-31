@@ -88,8 +88,11 @@ void sub_00070810(void)
 void sub_0007DBC0(void)
 {
     uint32_t action = GUEST32(g_esp + 4), angles[6];
+    uint32_t buttons = GUEST32(action + 0x24);
     int replaced = pc_controls_action_begin(g_ecx, action, angles);
+    GUEST32(action + 0x24) = pc_controls_action_buttons(g_ecx, buttons);
     sub_0007DBC0_gen();
+    GUEST32(action + 0x24) = buttons;
     if (replaced) for (int i = 0; i < 6; ++i) GUEST32(action + 0xC + i * 4) = angles[i];
 }
 
