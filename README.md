@@ -212,10 +212,12 @@ so the first sight of a new effect may hitch once.
 
 An Xbox/XInput controller works as on the console; keyboard and mouse work too
 (see [PC controls](#pc-controls)). The original game ignores about the first
-40% of each stick direction; **Options > PC Controls > Stick deadzone** can
-replace that with a round 5–20% deadzone (Original stays the default). **Options > PC Settings** has resolution,
+40% of each stick direction; **Controller deadzones** can
+replace that with a round 5–20% deadzone (Original stays the default). It is on the
+game's own **Advanced Controls** page (Player Settings, in the pause menu too),
+with the stick's horizontal and vertical look speeds, and under **Options > PC Controls**. **Options > PC Settings** has resolution,
 aspect ratio (widescreen/ultrawide), display mode, VSync, frame limit,
-anisotropic filtering and MSAA. Escape, Enter, Space or a click skips movies.
+anisotropic filtering and anti-aliasing. Escape, Enter, Space or a click skips movies.
 The main menu has no music; that is how the original plays.
 
 If the game crashes or freezes, the details are in `serious_sam_log.txt`
@@ -393,10 +395,17 @@ Use the arrows or controller to select a row, then Enter/A to bind a key, mouse
 button or wheel direction. A duplicate binding swaps with its previous action;
 Delete or right-click clears a binding. Escape/B cancels or returns. The page
 scrolls with the selection or mouse wheel; its rows and Back button accept clicks.
-Mouse speed (1–10), invert Y, Stick deadzone and Restore defaults are on the
-same page. Stick deadzone is Original (the game's own, about 40% per axis) or a
+Mouse speed (1–10), invert Y, Controller deadzones and Restore defaults are on the
+same page. Controller deadzones is Original (the game's own, about 40% per axis) or a
 round 5%, 10%, 15% or 20% deadzone with a round response, so a circle on the
 stick turns the view smoothly (the game turns sideways twice as fast as up/down).
+
+The game's own **Advanced Controls** page has the deadzones too, and **Horizontal
+look speed** and **Vertical look speed** (10–200). The Xbox game turns twice as
+fast sideways as up and down: 100 and 50. Equal numbers turn equally fast with
+Sensitivity in the middle; away from it, the game changes sideways turning more.
+The mouse is not affected. They are kept for all players of this PC, unlike the
+rest of that page, which belongs to the chosen player.
 
 | Action | Default |
 |---|---|
@@ -460,7 +469,7 @@ and are saved in `[pc_settings]` in `serious_sam_settings.ini` beside the exe.
 | VSync | Off, On |
 | Frame limit | Unlimited, 30, 60, 120, 144, 200, 240, VBlank |
 | Anisotropic filtering | Game default, 2×, 4×, 8×, 16× |
-| Anti-aliasing | Off, 2×, 4×, 8× MSAA, Temporal, NVIDIA DLAA (RTX cards, DirectX 12 and Vulkan) |
+| Anti-aliasing | Off, SMAA, 2×, 4×, 8× MSAA, Temporal, NVIDIA DLAA (RTX cards, DirectX 12 and Vulkan) |
 | Ambient occlusion | Off, Subtle, Medium, Strong: soft contact shadows on the world |
 | Textures | Original, Custom, Export |
 | Quick save / load | Off, F5 / F9 |

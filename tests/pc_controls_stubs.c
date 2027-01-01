@@ -14,6 +14,15 @@ void sub_0002A089_gen(void) {
 }
 void pc_controls_build_menu(void) {}
 void pc_controls_options_layout(void) {}
+void pc_controls_advanced_build(uint32_t screen) {(void)screen;}
+void pc_controls_advanced_show(void) {}
+void pc_controls_advanced_keep(void) {}
+void pc_controls_advanced_defaults(void) {}
+void pc_controls_look_speed(uint32_t profile) {(void)profile;}
+void sub_00015D20_gen(void) {}
+void sub_00015B80_gen(void) {}
+void sub_00015C60_gen(void) {}
+void sub_00015B40_gen(void) {}
 void pc_controls_frame(void) {++pc_frame_calls;}
 void pc_controls_movie_frame(void) {}
 void pc_controls_menu_drawn(void) {}

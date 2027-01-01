@@ -40,6 +40,14 @@ static int quits, sounds;
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"line %d: %s\n",__LINE__,#x);exit(1);}}while(0)
 uint32_t xbox_HeapAlloc(uint32_t size,uint32_t alignment){CHECK(size==16 && alignment==16);return 0x680000;}
 void sub_0002F12B(void){abort();}
+void xbox_HeapFree(uint32_t va){(void)va;}
+void sub_00194E80(void){abort();}
+void sub_00025D86(void){abort();}
+void sub_00025CDD(void){abort();}
+void sub_0002826D(void){abort();}
+static int row_value[3]={200,10,2};
+void sub_000245DD(void){row_value[(g_ecx-0x690000)/0x100]=(int)WORD(g_esp+4);CHECK(WORD(g_esp+8)==1);g_esp+=12;}
+void sub_000228DA(void){g_eax=(uint32_t)row_value[(g_ecx-0x690000)/0x100];g_esp+=4;}
 void sub_0002727C(void){abort();}
 void sub_0002A807(void){abort();}
 void sub_0002B52A(void){++backs;g_esp+=4;}
@@ -270,6 +278,30 @@ int main(void)
     CHECK(named_key("1")=='1' && named_key("Wheel down")==WHEEL_DOWN && named_key("garbage")==-1);
     WritePrivateProfileStringA("paths","game_dir","unchanged",path);
     save();keys[FAVORITE1]=0;pc_controls_load();CHECK(keys[FAVORITE1]=='1');
+    /* The rows on the game's own Advanced Controls page, and the look speeds. */
+    for(int i=0;i<ADVANCED_ROWS;++i)advanced[i]=0x690000+i*0x100;
+    CHECK(look_speed[0]==100 && look_speed[1]==50);
+    WORD(0x3FA8D8)=0;pc_controls_advanced_show();CHECK(row_value[0]==200);   /* back from the question, answered no */
+    WORD(0x3FA8D8)=1;pc_controls_advanced_show();CHECK(row_value[0]==100 && row_value[1]==50 && row_value[2]==0);
+    {
+        uint32_t net=WORD(NETWORK);
+        WORD(NETWORK)=0x6A0000;WORD(0x6A0014)=0x6A0100;WORD(0x6A0110)=0x6A0200;
+        WORD(0x6A0200)=1;WORD(0x6A0204)=0x6A1000;WORD(0x6A02BC)=1;WORD(0x6A02C0)=0;
+        WORD(0x6A2038)=0;FLOAT(0x480480)=8;FLOAT(0x480488)=4;FLOAT(0x48048C)=2;
+        pc_controls_look_speed(0x6A2000);CHECK(FLOAT(0x480480)==8 && FLOAT(0x480488)==4);   /* the game's own: untouched */
+        row_value[0]=150;row_value[1]=150;row_value[2]=3;pc_controls_advanced_keep();
+        CHECK(look_speed[0]==150 && look_speed[1]==150 && pc_stick_choice()==3);
+        pc_controls_look_speed(0x6A2000);
+        CHECK(FLOAT(0x480480)==12 && FLOAT(0x480488)==12 && FLOAT(0x48048C)==6);   /* 2:1 before, the same now */
+        WORD(0x48052C)=1;pc_controls_look_speed(0x6A2000);WORD(0x48052C)=0;CHECK(FLOAT(0x480480)==12 && FLOAT(0x480488)==36);
+        WORD(0x6A2038)=1;pc_controls_look_speed(0x6A2000);CHECK(FLOAT(0x480488)==36);   /* a player not there */
+        WORD(0x6A2038)=0;FLOAT(0x480480)=FLOAT(0x480488)=FLOAT(0x48048C)=0;WORD(NETWORK)=net;
+    }
+    look_speed[0]=look_speed[1]=0;pc_controls_load();CHECK(look_speed[0]==150 && look_speed[1]==150);
+    WritePrivateProfileStringA("pc_controls","look_speed_vertical","999",path);pc_controls_load();CHECK(look_speed[1]==50);
+    pc_controls_advanced_defaults();CHECK(look_speed[0]==100 && look_speed[1]==50 && pc_stick_choice()==0);
+    pc_controls_load();CHECK(look_speed[0]==100 && pc_stick_choice()==0);
+    memset(advanced,0,sizeof advanced);
     /* Stick deadzone: Original by default, cycles both ways, persists, resets. */
     CHECK(stick_filter_installed && pc_stick_choice()==0);
     selected=DEADZONE_ROW;change_row(1);change_row(1);CHECK(pc_stick_choice()==2);

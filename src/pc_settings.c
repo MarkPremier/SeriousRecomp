@@ -34,8 +34,9 @@ static const int frame_hz[] = {0, 30, 60, 120, 144, 200, 240, -2};
 static const char *const af[] = {"Game default", "2x", "4x", "8x", "16x"};
 /* Temporal: the picture gathered over frames; DLAA: the same by NVIDIA's DLSS
  * at full resolution (another card gets Temporal). Neither with MSAA. */
-static const char *const aa[] = {"Off", "2x MSAA", "4x MSAA", "8x MSAA", "Temporal", "NVIDIA DLAA"};
-enum { AA_TEMPORAL = 4 };
+/* SMAA: the edges of the finished picture smoothed, cheaper than any of these. */
+static const char *const aa[] = {"Off", "SMAA", "2x MSAA", "4x MSAA", "8x MSAA", "Temporal", "NVIDIA DLAA"};
+enum { AA_OFF, AA_SMAA, AA_MSAA2, AA_TEMPORAL = 5 };
 /* Not the console's: corners and the feet of things a little darker. */
 static const char *const occlusions[] = {"Off", "Subtle", "Medium", "Strong"};
 static const char *const textures[] = {"Original", "Custom", "Export"};   /* TEXTURES_... */
@@ -163,8 +164,8 @@ static void apply_setting(int row)
     case PC_FRAMES: xbox_SetFrameLimit(custom_hz >= 0 ? custom_hz : frame_hz[choices[row]]); break;
     case PC_AF: nv2a_gpu_set_anisotropy(1 << choices[row]); break;
     case PC_AA:
-        nv2a_gpu_set_taa(choices[row] >= AA_TEMPORAL ? choices[row] - AA_TEMPORAL + 1 : 0);
-        nv2a_gpu_set_msaa(choices[row] >= AA_TEMPORAL ? 1 : 1 << choices[row]);
+        nv2a_gpu_set_taa(choices[row] >= AA_TEMPORAL ? choices[row] - AA_TEMPORAL + 1 : choices[row] == AA_SMAA ? 3 : 0);
+        nv2a_gpu_set_msaa(choices[row] >= AA_MSAA2 && choices[row] < AA_TEMPORAL ? 2 << (choices[row] - AA_MSAA2) : 1);
         break;
     case PC_OCCLUSION: nv2a_gpu_set_ambient_occlusion(choices[row]); break;
     case PC_TEXTURES: {   /* the folders are beside the settings file */

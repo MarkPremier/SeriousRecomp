@@ -43,13 +43,15 @@ int main(void)
     pc_settings_value(PC_ASPECT,text,sizeof text);CHECK(!strcmp(text,"21:9"));
     pc_settings_step(PC_RESOLUTION,1);CHECK(scale==1);
     pc_settings_step(PC_RESOLUTION,1);CHECK(scale==2);
-    pc_settings_step(PC_AA,1);CHECK(samples==2);
+    pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==3); /* SMAA */
+    pc_settings_load(path);CHECK(samples==1 && temporal==3);
+    pc_settings_step(PC_AA,1);CHECK(samples==2 && !temporal);
     pc_settings_step(PC_AA,1);CHECK(samples==4);
     CHECK(!temporal && !occlusion && texture_mode==-1); /* the extras: off, nothing asked of the renderer */
-    choices[PC_AA]=3;pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==1);
+    choices[PC_AA]=4;pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==1);
     pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==2);
     pc_settings_step(PC_AA,1);CHECK(samples==1 && !temporal);
-    choices[PC_AA]=1;pc_settings_step(PC_AA,1);CHECK(samples==4 && !temporal);
+    choices[PC_AA]=2;pc_settings_step(PC_AA,1);CHECK(samples==4 && !temporal);
     pc_settings_step(PC_OCCLUSION,-1);CHECK(occlusion==3);
     pc_settings_step(PC_TEXTURES,1);CHECK(texture_mode==1 && !strncmp(texture_folder,path,strlen(texture_folder)) && path[strlen(texture_folder)]=='\\');
     pc_settings_step(PC_AF,-1);CHECK(anisotropy==8);

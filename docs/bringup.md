@@ -2891,3 +2891,27 @@ one checked in play); layout 4 has a favourite weapon on it.
 Played with a scripted pad on Direct3D 12, Vulkan and Direct3D 11, at 4:3, 16:9
 and 21:9: chosen weapons came, a tap while turning and a menu opened over the
 wheel changed nothing, and with the option off Black does what it did.
+
+## 2027-01-01: issue #7
+
+**VSync waited twice.** With VSync on, menus waited for the emulated 59.94 Hz
+blank (`sub_003041E0`) and then for the monitor: 36 fps on Vulkan at 144 Hz, 60 on
+Direct3D 12. By the same sums a 60 Hz Steam Deck can fall to half rate. The
+window's present is the only clock now. In the toolkit, the Vulkan swap chain is
+no longer destroyed while its last present may still wait on it, nor made anew
+each frame for a "suboptimal" that stays. Switched live five times on Direct3D
+12 and Vulkan and four times on Direct3D 11. No Steam Deck was at hand.
+
+**Advanced Controls** (page `0x46CAA8`, built by `sub_00015D20`). Its choice rows
+are 0xF0 bytes: `sub_00025D86` constructs one, `sub_0002826D` places it,
+`sub_00025CDD` adds a choice, `sub_000245DD` and `sub_000228DA` set and read its
+value; +0xD8 lets it go round. Opened by `sub_00015B80` (loads the profile unless
+`0x3FA8D8` is 0), kept by `sub_00015C60`, defaults by `sub_00015B40`. Three rows
+are added under Sensitivity.
+
+**Look speed.** Measured at full stick: 200 degrees a second sideways, 98 up and
+down. The axes (`0x480480` to `0x48048C`) are scaled before `sub_00070810` builds
+the action, and before the mouse is added to them. At 100/100: 200 and about 210.
+
+**SMAA** (`nv2a_gpu_set_taa(3)`): the authors' shader at its High preset, where
+the temporal resolve would be, so before the HUD and with no jitter or motion.

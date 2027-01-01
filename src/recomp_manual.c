@@ -49,15 +49,18 @@ extern RECOMP_TLS uint32_t g_ebp, g_seh_ebp;
 
 #define GUEST32(va) (*(uint32_t *)((uintptr_t)g_xbox_mem_offset + (uint32_t)(va)))
 
-/* Honour native unlocked presentation for the engine swap and the video /
- * loading-screen presenter. Decoder timing remains driven by its own clock,
- * and full-screen video has a separate presentation cap. Other waits and
- * enabled native vsync retain the original routine. */
+/* The engine swap and the video / loading-screen presenter wait here for the
+ * emulated 59.94 Hz blank. The window's own present paces them instead, with
+ * VSync on as with it off: with both, a menu frame waited for two clocks that
+ * know nothing of each other (36 fps on a 144 Hz screen, half rate on a 60 Hz
+ * one such as the Steam Deck's; issue #7). Decoder timing remains driven by
+ * its own clock, and full-screen video has a separate presentation cap. Other
+ * waits retain the original routine. */
 void sub_003041E0(void)
 {
     uint32_t caller = GUEST32(g_esp);
     if (caller == 0x001A95B8u || caller == 0x001DA528u) pc_controls_frame();
-    if ((caller == 0x001A95B8u || caller == 0x001DA528u) && xbox_GetPresentInterval() == 0) {
+    if (caller == 0x001A95B8u || caller == 0x001DA528u) {
         g_eax = 0; /* STATUS_SUCCESS, as the completed wait would return. */
         g_esp += 4;
         return;
@@ -77,8 +80,36 @@ void sub_00030D00(void)
     pc_controls_options_layout();
 }
 
+/* The controller's Advanced Controls page (0x46CA.. rows): built, opened,
+ * left with its choices kept, and "default settings" answered with yes. */
+void sub_00015D20(void)
+{
+    uint32_t screen = g_ecx;
+    sub_00015D20_gen();
+    pc_controls_advanced_build(screen);
+}
+
+void sub_00015B80(void)
+{
+    pc_controls_advanced_show();
+    sub_00015B80_gen();
+}
+
+void sub_00015C60(void)
+{
+    sub_00015C60_gen();
+    pc_controls_advanced_keep();
+}
+
+void sub_00015B40(void)
+{
+    sub_00015B40_gen();
+    pc_controls_advanced_defaults();
+}
+
 void sub_00070810(void)
 {
+    pc_controls_look_speed(GUEST32(g_esp + 4));
     int injected = pc_controls_input_begin(GUEST32(g_esp + 4));
     sub_00070810_gen();
     if (injected) pc_controls_input_end();

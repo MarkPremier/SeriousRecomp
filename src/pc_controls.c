@@ -18,6 +18,8 @@ extern uint32_t xbox_HeapAlloc(uint32_t size, uint32_t alignment);
 extern void sub_0002F12B(void), sub_0002727C(void), sub_0002A807(void), sub_0002B52A(void);
 extern void sub_0002B588(void);
 extern void sub_0001AFBA(void);
+extern void sub_00194E80(void), sub_00025D86(void), sub_00025CDD(void), sub_0002826D(void), sub_000245DD(void),
+        sub_000228DA(void);
 extern void xbox_KbmSetMenuMode(int on), xbox_KbmSetRawMouse(int on), xbox_KbmSetCapture(int on);
 extern void xbox_KbmSetBinding(const char *target, const int *keys, int count);
 extern void xbox_KbmPulse(const char *target, int ms);
@@ -316,6 +318,15 @@ static int named_key(const char *name)
     return -1;
 }
 
+/* How fast the right stick turns the view, sideways and up and down: 100 is the
+ * game's own sideways (200 degrees a second with Sensitivity in the middle). Its
+ * ctl_fButtonRotationSpeed H and P are two to one. */
+#define LOOK_STEP 10
+#define LOOK_MAX  200
+static const int look_original[2] = {100, 50};
+static const char *const look_speed_key[2] = {"look_speed_horizontal", "look_speed_vertical"};
+static int look_speed[2] = {100, 50};
+
 static void save(void)
 {
     char label[64];
@@ -328,6 +339,10 @@ static void save(void)
     WritePrivateProfileStringA("pc_controls", "invert_y", invert_y ? "1" : "0", ini);
     pc_stick_label(pc_stick_choice(), label, sizeof label);
     WritePrivateProfileStringA("pc_controls", "stick_deadzone", label, ini);
+    for (int i = 0; i < 2; ++i) {
+        snprintf(label, sizeof label, "%d", look_speed[i]);
+        WritePrivateProfileStringA("pc_controls", look_speed_key[i], label, ini);
+    }
 }
 
 static void apply(void)
@@ -386,6 +401,10 @@ void pc_controls_load(void)
     invert_y = GetPrivateProfileIntA("pc_controls", "invert_y", 0, ini) == 1;
     GetPrivateProfileStringA("pc_controls", "stick_deadzone", "Original", text, sizeof text, ini);
     pc_stick_set_choice(pc_stick_parse(text));
+    for (int i = 0; i < 2; ++i) {
+        int value = (int)GetPrivateProfileIntA("pc_controls", look_speed_key[i], look_original[i], ini);
+        look_speed[i] = value >= LOOK_STEP && value <= LOOK_MAX ? value / LOOK_STEP * LOOK_STEP : look_original[i];
+    }
     pc_stick_install();
     pc_settings_load(ini);
     pc_cheats_load(ini);
@@ -548,7 +567,7 @@ void pc_controls_build_menu(void)
         const char *label = i < BIND_COUNT    ? actions[i].label
                             : i == SPEED_ROW  ? "Mouse speed"
                             : i == INVERT_ROW ? "Invert mouse Y"
-                            : i == DEADZONE_ROW ? "Stick deadzone"
+                            : i == DEADZONE_ROW ? "Controller deadzones"
                                               : "Restore defaults";
         rows[i] = button(page, label, 90, 145, 0.57f);
         values[i] = button(page, "", 410, 145, 0.57f);
@@ -615,6 +634,144 @@ void pc_controls_options_layout(void)
     WORD(entry + GADGET_DOWN) = settings_entry;
     WORD(settings_entry + GADGET_UP) = entry;
     WORD(settings_entry + GADGET_DOWN) = first;
+}
+
+/* ── The game's own Advanced Controls page (issue #7) ──────────────────────
+ *
+ * Three more of its choice rows (0xF0 bytes, constructed by sub_00025D86,
+ * placed by sub_0002826D, a choice added by sub_00025CDD) under Sensitivity,
+ * the page's five moved up and closer together for them. The page reads its
+ * rows from the player's profile as it opens and writes them back as it is
+ * left; these go to the PC controls file at the same moments. */
+#define ADVANCED_ROW_SIZE 0xF0u
+#define ADVANCED_FIRST    0x0046CCA8u /* Invert look */
+#define ADVANCED_SLIDER   0x0046D068u /* Sensitivity, the last */
+#define ADVANCED_TOP      160
+#define ADVANCED_PITCH    24
+#define MENU_TEXT_FONT    0x0047010Cu
+enum { ADVANCED_LOOK_H, ADVANCED_LOOK_V, ADVANCED_DEADZONE, ADVANCED_ROWS };
+static uint32_t advanced[ADVANCED_ROWS];
+
+static uint32_t float_bits(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    return bits;
+}
+
+static uint32_t game_string(const char *label)
+{
+    uint32_t va = alloc((uint32_t)strlen(label) + 1);
+    if (!va) return 0;
+    strcpy((char *)PTR(va), label);
+    uint32_t copy = call(sub_00194E80, 0, &va, 1); /* the game's own, for it to free */
+    xbox_HeapFree(va);
+    return copy;
+}
+
+static void advanced_choice(uint32_t row, const char *label, int value)
+{
+    uint32_t args[] = {game_string(label), (uint32_t)value};
+    if (args[0]) call(sub_00025CDD, row, args, 2);
+}
+
+void pc_controls_advanced_build(uint32_t screen)
+{
+    static const uint32_t original[] = {ADVANCED_FIRST, 0x46CD98, 0x46CE88, 0x46CF78, ADVANCED_SLIDER};
+    static const char *const labels[ADVANCED_ROWS] = {"HORIZONTAL LOOK SPEED", "VERTICAL LOOK SPEED",
+                                                      "CONTROLLER DEADZONES"};
+    char value[24];
+    if (!enabled || advanced[0]) return;
+    for (int i = 0; i < 5; ++i) /* as the page was read: each row's text and links where they are expected */
+        if (!vtable_ok(WORD(original[i]), 4) || WORD(original[i] + GADGET_DOWN) != original[(i + 1) % 5] ||
+            WORD(original[i] + GADGET_UP) != original[(i + 4) % 5]) {
+            fprintf(stderr, "[PC CONTROLS] the Advanced Controls page is not as expected; left as it is\n");
+            return;
+        }
+    uint32_t made[ADVANCED_ROWS];
+    for (int i = 0; i < ADVANCED_ROWS; ++i)
+        if (!(made[i] = alloc(ADVANCED_ROW_SIZE))) return;
+    for (int i = 0; i < 5; ++i) {
+        uint32_t transition = WORD(original[i] + GADGET_TRANSITION);
+        position(original[i], 140, (float)(ADVANCED_TOP + i * ADVANCED_PITCH), 0.6f);
+        call(sub_0001AFBA, original[i], &transition, 1);
+    }
+    for (int i = 0; i < ADVANCED_ROWS; ++i) {
+        uint32_t scale = float_bits(0.6f), font = WORD(MENU_TEXT_FONT);
+        uint32_t args[] = {screen, made[i], i ? made[i - 1] : ADVANCED_SLIDER,
+                           i + 1 < ADVANCED_ROWS ? made[i + 1] : ADVANCED_FIRST, font, scale, font, scale,
+                           game_string(labels[i]), float_bits(140),
+                           float_bits((float)(ADVANCED_TOP + (5 + i) * ADVANCED_PITCH)), (uint32_t)(3 + i), 0xFFFFFFFFu, 0};
+        call(sub_00025D86, made[i], NULL, 0);
+        call(sub_0002826D, 0, args, sizeof args / sizeof args[0]);
+        if (i == ADVANCED_DEADZONE)
+            for (int c = 0; c < PC_STICK_CHOICES; ++c) {
+                snprintf(value, sizeof value, "ORIGINAL");
+                if (c) {
+                    pc_stick_label(c, value, sizeof value - 1);
+                    strcat(value, "%");
+                }
+                advanced_choice(made[i], value, c);
+            }
+        else
+            for (int v = LOOK_STEP; v <= LOOK_MAX; v += LOOK_STEP) {
+                snprintf(value, sizeof value, "%d", v);
+                advanced_choice(made[i], value, v);
+            }
+        WORD(made[i] + GADGET_ENABLED) = 1;
+        WORD(made[i] + 0xD8) = i == ADVANCED_DEADZONE; /* from the last choice round to the first, as the page's own */
+    }
+    WORD(ADVANCED_SLIDER + GADGET_DOWN) = made[0];
+    WORD(ADVANCED_FIRST + GADGET_UP) = made[ADVANCED_ROWS - 1];
+    memcpy(advanced, made, sizeof advanced);
+}
+
+void pc_controls_advanced_show(void)
+{
+    if (!advanced[0] || !WORD(0x3FA8D8)) return; /* 0: back from the question about defaults, answered no */
+    for (int i = 0; i < ADVANCED_ROWS; ++i) {
+        uint32_t args[] = {(uint32_t)(i == ADVANCED_DEADZONE ? pc_stick_choice() : look_speed[i]), 1};
+        call(sub_000245DD, advanced[i], args, 2);
+    }
+}
+
+void pc_controls_advanced_keep(void)
+{
+    if (!advanced[0]) return;
+    for (int i = 0; i < ADVANCED_ROWS; ++i) {
+        int value = (int)call(sub_000228DA, advanced[i], NULL, 0);
+        if (i == ADVANCED_DEADZONE)
+            pc_stick_set_choice(value);
+        else if (value >= LOOK_STEP && value <= LOOK_MAX)
+            look_speed[i] = value;
+    }
+    save();
+}
+
+void pc_controls_advanced_defaults(void)
+{
+    if (!advanced[0]) return;
+    look_speed[0] = look_original[0];
+    look_speed[1] = look_original[1];
+    pc_stick_set_choice(0);
+    save();
+}
+
+void pc_controls_look_speed(uint32_t profile)
+{
+    if (look_speed[0] == look_original[0] && look_speed[1] == look_original[1]) return;
+    if (profile < 0x10000 || profile > 0x07FFFFC0 || WORD(profile + 0x38) > 3) return;
+    /* Without a player the builder leaves the controls for another tick. */
+    uint32_t net = WORD(NETWORK), session = net ? WORD(net + 0x14) : 0, players = session ? WORD(session + 0x10) : 0;
+    uint32_t player = players + WORD(profile + 0x38) * 0xBC;
+    if (!players || !WORD(player) || !WORD(player + 4)) return;
+    float h = (float)look_speed[0] / look_original[0], v = (float)look_speed[1] / look_original[1];
+    if (!WORD(0x48052C)) { /* else these are steps to the side */
+        FLOAT(0x480480) *= h;
+        FLOAT(0x480484) *= h;
+    }
+    FLOAT(0x480488) *= v;
+    FLOAT(0x48048C) *= v;
 }
 
 static int physical_down(int key)
@@ -686,6 +843,8 @@ static void change_row(int direction)
             speed = 5;
             invert_y = 0;
             pc_stick_set_choice(0);
+            look_speed[0] = look_original[0];
+            look_speed[1] = look_original[1];
         }
         apply();
         save();
