@@ -17,6 +17,8 @@ void xbox_SetFrameLimit(int value){limit=value;}
 int xbox_GetFrameLimit(void){return limit;}
 static float window_aspect;
 void xbox_FramebufferSetWindowAspect(float value){window_aspect=value;}
+static float view_degrees,weapon_more,cross_size;static int cross_kind=-1;
+void pc_view_set(float fov,float weapon,int crosshair,float size){view_degrees=fov;weapon_more=weapon;cross_kind=crosshair;cross_size=size;}
 int main(void)
 {
     char temp[MAX_PATH],path[MAX_PATH],text[64];
@@ -42,7 +44,22 @@ int main(void)
     CHECK(fabsf(pc_settings_aspect()-64.0f/27)<1e-6f); /* 21:9 */
     pc_settings_value(PC_ASPECT,text,sizeof text);CHECK(!strcmp(text,"21:9"));
     pc_settings_step(PC_RESOLUTION,1);CHECK(scale==1);
+    pc_settings_step(PC_RESOLUTION,1);CHECK(scale==1.5f);
     pc_settings_step(PC_RESOLUTION,1);CHECK(scale==2);
+    pc_settings_step(PC_RESOLUTION,1);CHECK(scale==2.25f);      /* issue #6: 1080p, shown at the chosen shape */
+    pc_settings_value(PC_RESOLUTION,text,sizeof text);CHECK(!strcmp(text,"2560 x 1080"));
+    pc_settings_step(PC_ASPECT,-1);pc_settings_value(PC_RESOLUTION,text,sizeof text);CHECK(!strcmp(text,"1920 x 1080"));
+    pc_settings_step(PC_ASPECT,1);
+    GetPrivateProfileStringA("pc_settings","resolution","",text,sizeof text,path);CHECK(!strcmp(text,"1440 x 1080"));
+    WritePrivateProfileStringA("pc_settings","resolution","1920 x 1080",path);pc_settings_load(path);
+    CHECK(scale==2.25f && choices[PC_RESOLUTION]==4 && custom_scale<0);
+    pc_settings_step(PC_RESOLUTION,-1);CHECK(scale==2);
+    CHECK(view_degrees==90 && !weapon_more && cross_kind==CROSSHAIR_ORIGINAL && cross_size==1);   /* the game's own */
+    CHECK(COUNT(crosshairs)==CROSSHAIRS && COUNT(weapon_degrees)==COUNT(weapon_fovs) && COUNT(crosshair_scales)==COUNT(crosshair_sizes) && COUNT(scales)==COUNT(resolutions));
+    pc_settings_step(PC_FOV,1);CHECK(view_degrees==95);pc_settings_step(PC_FOV,-1);pc_settings_step(PC_FOV,-1);CHECK(view_degrees==85);
+    pc_settings_step(PC_WEAPON_FOV,1);CHECK(weapon_more==5);pc_settings_step(PC_CROSSHAIR,-1);CHECK(cross_kind==CROSSHAIR_OFF);
+    pc_settings_step(PC_CROSSHAIR_SIZE,1);CHECK(cross_size==0.8f);
+    view_degrees=0;pc_settings_load(path);CHECK(view_degrees==85 && weapon_more==5 && cross_kind==CROSSHAIR_OFF && cross_size==0.8f);
     pc_settings_step(PC_AA,1);CHECK(samples==1 && temporal==3); /* SMAA */
     pc_settings_load(path);CHECK(samples==1 && temporal==3);
     pc_settings_step(PC_AA,1);CHECK(samples==2 && !temporal);
@@ -67,7 +84,7 @@ int main(void)
     GetPrivateProfileStringA("pc_controls","fire","",text,sizeof text,path);CHECK(!strcmp(text,"F"));
     _putenv_s("RECOMP_RENDER_SCALE","5");_putenv_s("RECOMP_FPS_CAP","75");_putenv_s("RECOMP_VSYNC","0");
     pc_settings_load(path);CHECK(scale==5 && limit==75 && interval==0);
-    pc_settings_value(PC_RESOLUTION,text,sizeof text);CHECK(!strcmp(text,"5x scale"));
+    pc_settings_value(PC_RESOLUTION,text,sizeof text);CHECK(!strcmp(text,"5689 x 2400"));
     pc_settings_step(PC_AF,1); /* saving a custom value preserves it */
     _putenv_s("RECOMP_RENDER_SCALE","");_putenv_s("RECOMP_FPS_CAP","");_putenv_s("RECOMP_VSYNC","");
     pc_settings_load(path);CHECK(scale==5 && limit==75);

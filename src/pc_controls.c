@@ -6,6 +6,7 @@
 #include <math.h>
 #include "pc_controls.h"
 #include "pc_settings.h"
+#include "pc_view.h"
 #include "pc_stick.h"
 #include "pc_cheats.h"
 #include "pc_wheel.h"
@@ -211,6 +212,9 @@ static uint32_t settings_back;
 #define SETTINGS_BACK PC_SETTINGS_ROWS
 #define SETTINGS_TOP   134
 #define SETTINGS_PITCH 19
+#define SETTINGS_SHOWN 13 /* rows at once; the page follows the chosen one */
+static int settings_scroll;
+static uint32_t settings_note;
 static uint32_t quit_entry, quit_page, quit_choices[2];
 static int quit_selected;
 static void build_cheats(void), cheats_entries_frame(void), cheats_frame(void), open_cheats(void), cheats_key(void);
@@ -596,7 +600,7 @@ void pc_controls_build_menu(void)
         setting_values[i] = button(settings_page, "", 410, SETTINGS_TOP + i * (float)SETTINGS_PITCH, 0.5f);
         if (!setting_rows[i] || !setting_values[i]) return;
     }
-    if (!button(settings_page, "Changes apply at once; Renderer after a restart", 90, 384, 0.43f) ||
+    if (!(settings_note = button(settings_page, "", 90, 384, 0.43f)) ||
         !button(settings_page, "Arrows: select   Left/Right/A: change   Esc/B: back", 55, 430, 0.38f) ||
         !(settings_back = button(settings_page, "BACK", 510, 397, 0.5f)))
         return;
@@ -931,6 +935,83 @@ static void follow_mode(void)
     }
 }
 
+#define MAX_MENU_GADGETS   64
+#define SHORTCUT_BUTTON    0xB0u /* ASCII controller button */
+static uint32_t shortcut_key(uint32_t gadget);
+static int menu_shortcuts(uint32_t menu, uint32_t *out);
+static void menu_key(uint32_t key), menu_change_sound(void);
+
+/* The Player Name page (issue #6) has the console's letters to pick from. A
+ * keyboard types into its box: letters, digits, space, . - and ', and Backspace.
+ * The box's own functions take a letter in (sub_0001EDCE) and out. */
+#define NAME_PAGE 0x00466D70u
+#define NAME_BOX  0x00468B90u
+extern void sub_0001EDCE(void), sub_0001A8B2(void);
+
+static int typed(int key, int again)
+{
+    static unsigned char held[256];
+    static DWORD next[256];
+    DWORD now = GetTickCount();
+    int down = physical_down(key), press = down && (!held[key] || (again && (int32_t)(now - next[key]) >= 0));
+    if (press) next[key] = now + (held[key] ? 60 : 400);
+    held[key] = (unsigned char)down;
+    return press;
+}
+
+static void name_keys(int in_page)
+{
+    static int was;
+    static const struct { int key; char letter; } others[] = {{VK_SPACE, ' '}, {VK_OEM_MINUS, '-'}, {VK_OEM_PERIOD, '.'}, {VK_OEM_7, '\''}};
+    int ready = in_page && was, letter = 0;       /* a key held as the page opens is not for it */
+    was = in_page;
+    if (!in_page) return;
+    int capital = physical_down(VK_SHIFT);
+#ifdef _WIN32
+    capital ^= GetKeyState(VK_CAPITAL) & 1;
+#endif
+    for (int key = 'A'; key <= 'Z'; ++key)
+        if (typed(key, 0)) letter = capital ? key : key + 32;
+    for (int key = '0'; key <= '9'; ++key)
+        if (typed(key, 0) || typed(key - '0' + VK_NUMPAD0, 0)) letter = key;
+    for (int i = 0; i < (int)(sizeof others / sizeof others[0]); ++i)
+        if (typed(others[i].key, 0)) letter = others[i].letter;
+    int back = typed(VK_BACK, 1);
+    if (!ready) return;
+    uint32_t args[] = {(uint32_t)letter};
+    if (letter) call(sub_0001EDCE, NAME_BOX, args, 1);
+    if (back) call(sub_0001A8B2, NAME_BOX, NULL, 0);
+    if (letter || back) menu_change_sound();
+}
+
+#define BUTTONS_PAGE 0x0046AC10u   /* "BUTTONS CONTROLS" (sub_00014630) */
+/* Which of the two was used last: the footers' pictures go by it. */
+static void prompts_frame(void)
+{
+    static DWORD pad_seen;
+    static int keys, last_x, last_y, last_w, last_h;
+    int x, y, w, h, used = 0;
+    DWORD pad = xbox_InputPadUsed();
+    for (int k = 1; k <= MOUSE5; ++k)
+        if (physical_down(k)) { used = 1; break; }
+    if (xbox_FramebufferPointer(&x, &y, &w, &h)) {
+        /* A window that changes its size moves under a mouse at rest. */
+        int same = w == last_w && h == last_h;
+        if (!same || abs(x - last_x) + abs(y - last_y) >= 4) {
+            used |= same;
+            last_x = x, last_y = y, last_w = w, last_h = h;
+        }
+    }
+    if (pad != pad_seen) keys = 0;
+    else if (used) keys = 1;
+    pad_seen = pad;
+    /* The page of a layout's buttons shows the controller's; and in play the
+     * list of favourite weapons has an X that is not the key. */
+    uint32_t menu = shown_menu();
+    keys = keys && enabled;
+    pc_view_prompts(keys, keys && menu && menu != BUTTONS_PAGE);
+}
+
 /* PC menu events use Sam's own key handler on the render thread. This keeps
  * short taps responsive independently of USB report timing, while real Xbox
  * controllers retain their original input path. */
@@ -943,10 +1024,26 @@ static void keyboard_frame(void)
         pause_held = down;
         return;
     }
+    int naming = shown_menu() == NAME_PAGE;
+    name_keys(naming);
     if (capturing >= 0) return;
+    /* X and Y, where the page's footer has them; they had no key. */
+    static unsigned char footer_held[2];
+    uint32_t shortcuts[MAX_MENU_GADGETS];
+    int count = menu_shortcuts(shown_menu(), shortcuts);
+    for (int i = 0; i < 2; ++i) {
+        int down = physical_down('X' + i), press = down && !footer_held[i] && !naming;
+        footer_held[i] = (unsigned char)down;
+        for (int j = 0; press && j < count; ++j)
+            if (WORD(shortcuts[j] + SHORTCUT_BUTTON) == (uint32_t)('X' + i)) {
+                menu_key(shortcut_key(shortcuts[j]));
+                return;
+            }
+    }
     DWORD now = GetTickCount();
     for (int i = 0; i < 6; ++i) {
-        int down = physical_down(menu_keys[i][0]) || physical_down(menu_keys[i][1]);
+        /* W, A, S, D, Space and Backspace are letters to a name. */
+        int down = physical_down(menu_keys[i][0]) || (!naming && physical_down(menu_keys[i][1]));
         int press = down && (!menu_held[i] || (i < 4 && (int32_t)(now - menu_repeat[i]) >= 0));
         int was_held = menu_held[i];
         menu_held[i] = (unsigned char)down;
@@ -1179,9 +1276,7 @@ static void wide_frame_locked(void)
 #define VTABLE_KILL_FOCUS  0x10u
 #define MENU_SOUND_CHANGE  0x0047013Cu /* what sub_0002B588 plays for a handled key */
 #define SHORTCUT_VTABLE    0x003A9F34u /* A/B/X/Y footer, rendered by sub_0001C999 */
-#define SHORTCUT_BUTTON    0xB0u /* ASCII controller button */
 #define SHORTCUT_ICON_LEFT 0xC0u
-#define MAX_MENU_GADGETS   64
 static uint32_t hovered_shortcut, hovered_shortcut_menu;
 extern void sub_00028A11(void);
 extern void (*recomp_lookup(uint32_t va))(void);
@@ -1506,6 +1601,8 @@ void pc_controls_frame(void)
     }
     follow_mode();
     keyboard_frame();
+    prompts_frame();
+    pc_view_frame();
     pc_settings_poll();
     wheel_frame();
     if (cheats_page && shown_menu() == cheats_page) {
@@ -1697,7 +1794,21 @@ static void quit_frame(void)
 static void update_settings_page(void)
 {
     char value[96], label[128];
+    if (selected_setting < PC_SETTINGS_ROWS) {
+        if (selected_setting < settings_scroll) settings_scroll = selected_setting;
+        if (selected_setting >= settings_scroll + SETTINGS_SHOWN) settings_scroll = selected_setting - SETTINGS_SHOWN + 1;
+    }
+    snprintf(label, sizeof label, "%d - %d of %d.  Changes apply at once; Renderer after a restart", settings_scroll + 1,
+             settings_scroll + SETTINGS_SHOWN, PC_SETTINGS_ROWS);
+    text(settings_note, label);
     for (int i = 0; i < PC_SETTINGS_ROWS; ++i) {
+        int visible = i >= settings_scroll && i < settings_scroll + SETTINGS_SHOWN;
+        float y = SETTINGS_TOP + (i - settings_scroll) * (float)SETTINGS_PITCH;
+        WORD(setting_rows[i] + GADGET_VISIBLE) = WORD(setting_values[i] + GADGET_VISIBLE) = (uint32_t)visible;
+        if (visible) {
+            place(setting_rows[i], 90, y, 0.5f);
+            place(setting_values[i], 410, y, 0.5f);
+        }
         WORD(setting_rows[i] + GADGET_FOCUSED) = WORD(setting_values[i] + GADGET_FOCUSED) = i == selected_setting;
         pc_settings_value(i, value, sizeof value);
         if (i == PC_VIDEO_DEFAULTS)
@@ -1716,14 +1827,14 @@ static void open_settings_page(void)
     if (settings_page && settings_entry) {
         int w, h;
         uint32_t args[] = {settings_page, 0};
-        selected_setting = 0;
+        selected_setting = settings_scroll = 0;
         cancel_capture();
         update_settings_page();
-        for (int i = 0; i < PC_SETTINGS_ROWS; ++i) {
+        for (int i = 0; i < SETTINGS_SHOWN; ++i) {
             slide_in(setting_rows[i], i);
             slide_in(setting_values[i], i);
         }
-        slide_in(settings_back, PC_SETTINGS_ROWS);
+        slide_in(settings_back, SETTINGS_SHOWN);
         xbox_FramebufferPointer(&pointer_x, &pointer_y, &w, &h);
         for (int i = 0; i < 5; ++i) xbox_FramebufferMouseClicks(i);
         xbox_KbmMenuWheel();
@@ -1763,11 +1874,11 @@ static void settings_frame(void)
         }
         float gx = (x - ((float)w - view_w) / 2) * 640 / view_w;
         float gy = (y - ((float)h - view_h) / 2) * 480 / view_h;
-        int row = (int)((gy - (SETTINGS_TOP + 7)) / SETTINGS_PITCH);
+        int row = settings_scroll + (int)((gy - (SETTINGS_TOP + 7)) / SETTINGS_PITCH);
         if (gx >= 495 && gx <= 610 && gy >= 390 && gy < 425) {
             if (x != pointer_x || y != pointer_y) selected_setting = SETTINGS_BACK;
             if (click) call(sub_0002B52A, 0, NULL, 0);
-        } else if (gx >= 75 && gx <= 630 && gy >= SETTINGS_TOP + 7 && gy < SETTINGS_TOP + 7 + PC_SETTINGS_ROWS * SETTINGS_PITCH &&
+        } else if (gx >= 75 && gx <= 630 && gy >= SETTINGS_TOP + 7 && gy < SETTINGS_TOP + 7 + SETTINGS_SHOWN * SETTINGS_PITCH &&
                  (x != pointer_x || y != pointer_y || click || right)) {
             selected_setting = row;
             if (click || right) pc_settings_step(row, right ? -1 : 1);

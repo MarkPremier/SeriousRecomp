@@ -2920,3 +2920,27 @@ the action, and before the mouse is added to them. At 100/100: 200 and about 210
 
 **SMAA** (`nv2a_gpu_set_taa(3)`): the authors' shader at its High preset, where
 the temporal resolve would be, so before the HUD and with no jitter or motion.
+
+## 2027-01-02: view, crosshair, keys and names (issue #6)
+
+**A name could not be typed.** The Player Name page (`0x466D70`) opens with Done
+chosen. W, A, S, D and Space were menu keys there, other letters nothing, and
+Backspace was Back, which left the page with the old name. The page's box
+(`0x468B90`) takes a letter through `sub_0001EDCE`, which has the limit of 15, and
+deletes one through `sub_0001A8B2`; the keyboard now calls those. The name was
+found in the new `Profile.dat` after Done.
+
+**View** (`src/pc_view.c`). The PC version's variables are still read and nothing
+sets them: `plr_fFOV` `0x407B00`, one angle for each weapon from `0x483C70`, and
+`hud_fCrosshairScale` `0x41E1F8`. They are written each frame once a choice is not
+the original's. The sniper rifle (13) has its own angle at +0x140/+0x144 of the
+weapons, and its zoom compares that with exactly 90, so it is left alone and the
+chosen angle takes its place only in the view, at 90.
+
+**Crosshairs and keys** replace the disc's pictures by their hash. The disc has
+one crosshair. Keys are for menus only: in play the list of favourite weapons
+shows X, which is the controller's there. NETRICSA's Statistics keeps the picture
+of the black button.
+
+**Default Settings / Delete player:** neither B nor Esc closes the question, as on
+the Xbox.

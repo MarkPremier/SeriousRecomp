@@ -12,6 +12,8 @@ void sub_0002A089_gen(void) {
     pc_text_effect=*(uint32_t *)((uintptr_t)g_xbox_mem_offset+g_esp+0x1C);
     g_esp+=4;
 }
+float pc_view_fov(float fov) {return fov;}
+int pc_view_hides(uint32_t picture) {(void)picture;return 0;}
 void pc_controls_build_menu(void) {}
 void pc_controls_options_layout(void) {}
 void pc_controls_advanced_build(uint32_t screen) {(void)screen;}

@@ -66,6 +66,15 @@ void xbox_KbmSetCapture(int on){capture=on;}
 static void *stick_filter_installed;
 void xbox_InputSetStickFilter(void *filter){stick_filter_installed=filter;}
 void xbox_KbmSetBinding(const char *target,const int *binding,int count){(void)target;(void)binding;(void)count;}
+static DWORD pad_used;
+DWORD xbox_InputPadUsed(void){return pad_used;}
+static int prompts_keys=-1,view_frames;
+static int prompts_footers;
+void pc_view_prompts(int keys,int footers){prompts_keys=keys;prompts_footers=footers;}
+void pc_view_frame(void){++view_frames;}
+static char typed_name[32];
+void sub_0001EDCE(void){CHECK(g_ecx==0x468B90);size_t n=strlen(typed_name);typed_name[n]=(char)WORD(g_esp+4);typed_name[n+1]=0;g_esp+=8;}
+void sub_0001A8B2(void){CHECK(g_ecx==0x468B90);size_t n=strlen(typed_name);if(n)typed_name[n-1]=0;g_esp+=4;}
 static int a_pulses,dpad_pulses[4],notches;
 void xbox_KbmPulse(const char *target,int ms){
     static const char *const dpad[4]={"UP","DOWN","LEFT","RIGHT"};
@@ -278,6 +287,20 @@ int main(void)
     CHECK(named_key("1")=='1' && named_key("Wheel down")==WHEEL_DOWN && named_key("garbage")==-1);
     WritePrivateProfileStringA("paths","game_dir","unchanged",path);
     save();keys[FAVORITE1]=0;pc_controls_load();CHECK(keys[FAVORITE1]=='1');
+    /* Typing a player's name (issue #6). */
+    down['W']=1;name_keys(1);name_keys(1);CHECK(!typed_name[0]);down['W']=0;   /* held as the page opened */
+    name_keys(1);down['S']=down[VK_SHIFT]=1;name_keys(1);name_keys(1);down['S']=down[VK_SHIFT]=0;name_keys(1);
+    CHECK((typed_name[0]|32)=='s' && !typed_name[1]);
+    down['7']=1;name_keys(1);down['7']=0;name_keys(1);down[VK_SPACE]=1;name_keys(1);down[VK_SPACE]=0;name_keys(1);
+    CHECK(!strcmp(typed_name+1,"7 "));
+    down[VK_BACK]=1;name_keys(1);name_keys(1);down[VK_BACK]=0;name_keys(1);CHECK(!strcmp(typed_name+1,"7"));
+    name_keys(0);down['Q']=1;name_keys(0);down['Q']=0;CHECK(!strcmp(typed_name+1,"7"));
+    /* Keys or buttons in the footers: what was used last. */
+    down['W']=1;prompts_frame();CHECK(prompts_keys==1 && !prompts_footers);   /* in play: the list's X is the controller's */
+    {uint32_t shown=WORD(ACTIVE_MENU);WORD(ACTIVE_MENU)=0x690000;prompts_frame();CHECK(prompts_footers==1);
+    WORD(ACTIVE_MENU)=BUTTONS_PAGE;prompts_frame();CHECK(prompts_keys==1 && !prompts_footers);WORD(ACTIVE_MENU)=shown;}
+    down['W']=0;prompts_frame();CHECK(prompts_keys==1);
+    pad_used=5;prompts_frame();CHECK(prompts_keys==0);prompts_frame();CHECK(prompts_keys==0);
     /* The rows on the game's own Advanced Controls page, and the look speeds. */
     for(int i=0;i<ADVANCED_ROWS;++i)advanced[i]=0x690000+i*0x100;
     CHECK(look_speed[0]==100 && look_speed[1]==50);

@@ -7,6 +7,7 @@
 #include <math.h>
 #include <xbox/xboxrecomp.h>
 #include "pc_controls.h"
+#include "pc_view.h"
 #include "pc_cheats.h"
 
 extern void sub_0007CF20_gen(void);
@@ -212,6 +213,7 @@ void sub_001A5D00(void)
     const int32_t right = (int32_t)GUEST32(at + 8), bottom = (int32_t)GUEST32(at + 12);
     const uint32_t data = GUEST32(picture + 0x14);
     const int32_t wide = data ? (int32_t)GUEST32(data + 0x20) : 0, high = data ? (int32_t)GUEST32(data + 0x24) : 0;
+    if (pc_view_hides(picture)) { g_eax = 0; g_esp += 20; return; }
     const int backdrop = picture == PICTURE_BACKDROP || picture == PICTURE_NETRICSA;
     if (backdrop && left <= 0 && right >= 640) backdrop_sides = pc_controls_page_sides();
     else if (backdrop || (picture != PICTURE_BAR && picture != PICTURE_DIGITS)) { sub_001A5D00_gen(); return; }
@@ -296,7 +298,7 @@ void sub_0001ACF9(void)
     GUESTF(from) = start;
 }
 
-void sub_001D1C00(void)
+static void prepare_view(void)
 {
     uint32_t self = g_ecx;
     float wide = pc_controls_view_wide();
@@ -322,6 +324,16 @@ void sub_001D1C00(void)
     float ratio = GUESTF(self + PROJECTION_X_RATIO), mip = GUESTF(self + PROJECTION_MIP_RATIO);
     if (ratio != 0.0f && fabsf(mip * ratio * 640.0f - width) <= fabsf(width) * 1e-4f)
         GUESTF(self + PROJECTION_MIP_RATIO) = mip / wide;
+}
+
+void sub_001D1C00(void)
+{
+    const uint32_t at = g_ecx + PROJECTION_FOV;
+    const float own = GUESTF(at), chosen = pc_view_fov(own);
+    if (chosen == own) { prepare_view(); return; }
+    GUESTF(at) = chosen;
+    prepare_view();
+    GUESTF(at) = own;
 }
 
 /* XDK 4928's idle-voice notifier looks up the owner at DirectSound +0x328.

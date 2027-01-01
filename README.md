@@ -23,6 +23,9 @@ your own disc image, and the C code is generated from it on your machine.
   menus and short stretches of a few levels; multiplayer and split screen have
   not been tried. The console's room echo (a different one for each kind of
   place) is part of the native sound.
+- **From issue #6** (test build): field of view, weapon field of view, crosshairs
+  and their size, 1080p and 720p, typing a player's name on the keyboard, and
+  keys instead of controller buttons in the menus while a keyboard is used.
 - **Beta v0.2.1**: look speeds and controller deadzones on the game's Advanced
   Controls page, SMAA, and VSync that no longer halves the menus' frame rate
   ([notes](docs/releases/v0.2.1-beta.md)).
@@ -428,7 +431,11 @@ rest of that page, which belongs to the chosen player.
 
 Escape, Enter, Space or a left click skips a movie, as Start does on a pad.
 Menus always keep arrows/WASD, Enter/Space to select and Escape/Backspace to
-return, independently of gameplay bindings. Escape also supplies Start at the
+return, independently of gameplay bindings. X and Y do what the page's footer
+has for those buttons. The footers show keys while the keyboard or the mouse was
+used last, and the controller's buttons again once it is. On the Player Name page
+the keyboard types the name (up to 15 characters) and Backspace deletes; the
+arrows still move and Enter is Done. Escape also supplies Start at the
 loading screen's “press START” prompt. In NETRICSA and the level briefing, the
 arrows or W/S scroll the text (the mouse wheel too) and A/D or left/right
 change message. Click the game window to capture the
@@ -466,7 +473,7 @@ and are saved in `[pc_settings]` in `serious_sam_settings.ini` beside the exe.
 
 | Setting | Choices |
 |---|---|
-| Render resolution | Auto, 640×480, 1280×960, 1920×1440, 2560×1920, 2880×2160 |
+| Render resolution | Auto, or 480, 720, 960, 1080, 1440, 1920 or 2160 lines; the page shows the whole size for the chosen shape, such as 1920 x 1080 |
 | Aspect ratio | 4:3, 16:10, 16:9, 21:9, Auto (the monitor's shape) |
 | Display | Windowed, borderless fullscreen; Alt+Enter also updates the page |
 | VSync | Off, On |
@@ -475,6 +482,10 @@ and are saved in `[pc_settings]` in `serious_sam_settings.ini` beside the exe.
 | Anti-aliasing | Off, SMAA, 2×, 4×, 8× MSAA, Temporal, NVIDIA DLAA (RTX cards, DirectX 12 and Vulkan) |
 | Ambient occlusion | Off, Subtle, Medium, Strong: soft contact shadows on the world |
 | Textures | Original, Custom, Export |
+| Field of view | 70 to 120 degrees; Original is 90 |
+| Weapon field of view | Original, +5 to +40 degrees: more makes the weapon in hand smaller |
+| Crosshair | Original, Dot, Cross, Cross and dot, Circle, Off |
+| Crosshair size | Original, 80%, 65%, 50%, 35%, 25% |
 | Quick save / load | Off, F5 / F9 |
 | Weapon wheel | Off, On |
 | Renderer | DirectX 12, Vulkan, DirectX 11; after a restart |
@@ -482,7 +493,11 @@ and are saved in `[pc_settings]` in `serious_sam_settings.ini` beside the exe.
 Defaults retain automatic resolution and aspect, windowed display, VSync off
 and unlimited gameplay, with 16× AF and MSAA off. The separate 200 fps movie
 limit remains. Resolution sets the internal rendering height; the width follows
-the aspect ratio.
+the aspect ratio. In the file it is kept by its 4:3 name (1440 x 1080 for 1080p);
+1920 x 1080 is understood too.
+
+Field of view counts across a 4:3 screen, as the game does; a wider screen adds
+to it at the sides. The sniper rifle's zoom stays the game's own.
 
 Widescreen is Hor+: the vertical view is the console's
 and more is shown at the sides, with the world culled for the wider view, so

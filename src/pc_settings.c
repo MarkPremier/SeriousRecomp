@@ -5,6 +5,7 @@
 #include <string.h>
 #include <math.h>
 #include "pc_settings.h"
+#include "pc_view.h"
 #include "texture_folder.h"
 
 extern void nv2a_gpu_set_render_scale(float scale);
@@ -20,9 +21,11 @@ extern void xbox_SetFrameLimit(int hz);
 extern int xbox_GetFrameLimit(void);
 extern void xbox_FramebufferSetWindowAspect(float aspect);
 
-static const char *const resolutions[] = {"Auto",        "640 x 480",   "1280 x 960",
-                                          "1920 x 1440", "2560 x 1920", "2880 x 2160"};
-static const float scales[] = {0, 1, 2, 3, 4, 4.5f};
+/* Kept in the file by these names, at 4:3; the page shows the width of the
+ * chosen shape (shown_resolution). */
+static const char *const resolutions[] = {"Auto",        "640 x 480",   "960 x 720",   "1280 x 960",
+                                          "1440 x 1080", "1920 x 1440", "2560 x 1920", "2880 x 2160"};
+static const float scales[] = {0, 1, 1.5f, 2, 2.25f, 3, 4, 4.5f};
 /* As Turok's Video Options: "Auto" is the monitor's shape. 21:9 is the
  * marketing name of 64:27 (2560x1080); 3440x1440 monitors are 43:18. */
 static const char *const aspects[] = {"4:3", "16:10", "16:9", "21:9", "Auto"};
@@ -40,6 +43,14 @@ enum { AA_OFF, AA_SMAA, AA_MSAA2, AA_TEMPORAL = 5 };
 /* Not the console's: corners and the feet of things a little darker. */
 static const char *const occlusions[] = {"Off", "Subtle", "Medium", "Strong"};
 static const char *const textures[] = {"Original", "Custom", "Export"};   /* TEXTURES_... */
+/* Degrees across a 4:3 screen, as the game counts; a wider one shows more. */
+static const char *const fovs[] = {"70", "75", "80", "85", "Original (90)", "95", "100", "105", "110", "115", "120"};
+/* Added to each weapon's own (41 to 74 degrees): more makes it smaller. */
+static const char *const weapon_fovs[] = {"Original", "+5", "+10", "+15", "+20", "+25", "+30", "+40"};
+static const float weapon_degrees[] = {0, 5, 10, 15, 20, 25, 30, 40};
+static const char *const crosshairs[] = {"Original", "Dot", "Cross", "Cross and dot", "Circle", "Off"};   /* CROSSHAIR_... */
+static const char *const crosshair_sizes[] = {"Original", "80%", "65%", "50%", "35%", "25%"};
+static const float crosshair_scales[] = {1, 0.8f, 0.65f, 0.5f, 0.35f, 0.25f};
 /* Sam's own quick save, which the console version kept and gave no button. */
 static const char *const quick_saves[] = {"Off", "F5 / F9"};
 /* What draws the game; read once, when it starts. Direct3D 11 is also what the
@@ -66,6 +77,10 @@ static const struct {
         {"msaa", "Anti-aliasing", aa, COUNT(aa), 0},
         {"ambient_occlusion", "Ambient occlusion", occlusions, COUNT(occlusions), 0},
         {"textures", "Textures", textures, COUNT(textures), 0},
+        {"fov", "Field of view", fovs, COUNT(fovs), 4},
+        {"weapon_fov", "Weapon field of view", weapon_fovs, COUNT(weapon_fovs), 0},
+        {"crosshair", "Crosshair", crosshairs, COUNT(crosshairs), 0},
+        {"crosshair_size", "Crosshair size", crosshair_sizes, COUNT(crosshair_sizes), 0},
         {"quick_save", "Quick save / load", quick_saves, COUNT(quick_saves), 0},
         {"weapon_wheel", "Weapon wheel", switches, COUNT(switches), 0},
         {"renderer", "Renderer", renderers, COUNT(renderers), 0},
@@ -106,6 +121,16 @@ static void read_scale(const char *value)
     custom_scale = scale;
 }
 
+/* "1920 x 1080", as the page shows it, or any other size: the height counts. */
+static void read_size(const char *value)
+{
+    char height[16];
+    int w, h;
+    if (sscanf(value, "%d x %d", &w, &h) != 2 || w < 1 || h < 240 || h > 3840) return;
+    snprintf(height, sizeof height, "%g", h / 480.0);
+    read_scale(height);
+}
+
 static void read_hz(const char *value)
 {
     char *end;
@@ -124,8 +149,10 @@ void pc_settings_value(int row, char *out, size_t size)
 {
     if (row == PC_VIDEO_DEFAULTS)
         snprintf(out, size, "Enter / A");
-    else if (row == PC_RESOLUTION && custom_scale >= 0)
-        snprintf(out, size, "%gx scale", custom_scale);
+    else if (row == PC_RESOLUTION && (custom_scale > 0 || (custom_scale < 0 && choices[row]))) {
+        float high = 480 * (custom_scale > 0 ? custom_scale : scales[choices[row]]);
+        snprintf(out, size, "%.0f x %.0f", high * pc_settings_aspect(), high);
+    }
     else if (row == PC_FRAMES && custom_hz >= 0)
         snprintf(out, size, "%d", custom_hz);
     else if (row == PC_RENDERER && started_renderer >= 0 && choices[row] != started_renderer)
@@ -168,6 +195,10 @@ static void apply_setting(int row)
         nv2a_gpu_set_msaa(choices[row] >= AA_MSAA2 && choices[row] < AA_TEMPORAL ? 2 << (choices[row] - AA_MSAA2) : 1);
         break;
     case PC_OCCLUSION: nv2a_gpu_set_ambient_occlusion(choices[row]); break;
+    case PC_FOV: case PC_WEAPON_FOV: case PC_CROSSHAIR: case PC_CROSSHAIR_SIZE:
+        pc_view_set(70 + 5.0f * choices[PC_FOV], weapon_degrees[choices[PC_WEAPON_FOV]], choices[PC_CROSSHAIR],
+                    crosshair_scales[choices[PC_CROSSHAIR_SIZE]]);
+        break;
     case PC_TEXTURES: {   /* the folders are beside the settings file */
         char folder[MAX_PATH], *slash;
         if (choices[row] == textures_in_use) break;   /* a file list is not read again for nothing */
@@ -188,6 +219,7 @@ static void save_settings(void)
     for (int i = 0; i < PC_VIDEO_DEFAULTS; ++i) {
         pc_settings_value(i, value, sizeof value);
         if (i == PC_RESOLUTION && custom_scale >= 0) snprintf(value, sizeof value, "%g", custom_scale);
+        else if (i == PC_RESOLUTION) snprintf(value, sizeof value, "%s", resolutions[choices[i]]);
         if (i == PC_RENDERER) snprintf(value, sizeof value, "%s", renderers[choices[i]]);
         WritePrivateProfileStringA("pc_settings", settings[i].key, value, settings_ini);
     }
@@ -204,7 +236,7 @@ void pc_settings_load(const char *controls_ini)
         GetPrivateProfileStringA("pc_settings", settings[i].key, "", text, sizeof text, settings_ini);
         int value = named_value(i, text);
         choices[i] = value >= 0 ? value : settings[i].fallback;
-        if (value < 0 && i == PC_RESOLUTION) read_scale(text);
+        if (value < 0 && i == PC_RESOLUTION) { read_scale(text); read_size(text); }
         if (value < 0 && i == PC_FRAMES) read_hz(text);
     }
     /* Explicit diagnostic overrides win on launch and are reflected on the
