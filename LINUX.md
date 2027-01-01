@@ -56,8 +56,8 @@ its libraries is linked.
 ```sh
 meson setup ../deps/build-dxvk ../deps/dxvk --buildtype release --prefix "$PWD/../deps/native"
 ninja -C ../deps/build-dxvk install
-tools/package_linux.sh 0.2.0
+tools/package_linux.sh 0.2.1
 ```
 
-That builds `build/linux-release` and packs `dist/SeriousRecomp-linux-x86_64-v0.2.0.tar.gz`
+That builds `build/linux-release` and packs `dist/SeriousRecomp-linux-x86_64-v0.2.1.tar.gz`
 (`XBOXRECOMP_DIR`, `DEPS`, `OUT`, `DIST` and `JOBS` change where and how).

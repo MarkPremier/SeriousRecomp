@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a Linux release tarball.
 #
-#   tools/package_linux.sh 0.2.0
+#   tools/package_linux.sh 0.2.1
 #
 # Builds build/linux-release, which looks for its libraries beside the binary
 # ($ORIGIN/lib), then packs dist/SeriousRecomp-linux-x86_64-v<version>.tar.gz:
