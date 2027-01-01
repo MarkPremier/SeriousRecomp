@@ -281,7 +281,7 @@ int main(void)
     /* The rows on the game's own Advanced Controls page, and the look speeds. */
     for(int i=0;i<ADVANCED_ROWS;++i)advanced[i]=0x690000+i*0x100;
     CHECK(look_speed[0]==100 && look_speed[1]==50);
-    WORD(0x3FA8D8)=0;pc_controls_advanced_show();CHECK(row_value[0]==200);   /* back from the question, answered no */
+    WORD(0x3FA8D8)=0;pc_controls_advanced_show();CHECK(row_value[0]==100);   /* stale after an earlier no: still loaded */
     WORD(0x3FA8D8)=1;pc_controls_advanced_show();CHECK(row_value[0]==100 && row_value[1]==50 && row_value[2]==0);
     {
         uint32_t net=WORD(NETWORK);
@@ -299,7 +299,8 @@ int main(void)
     }
     look_speed[0]=look_speed[1]=0;pc_controls_load();CHECK(look_speed[0]==150 && look_speed[1]==150);
     WritePrivateProfileStringA("pc_controls","look_speed_vertical","999",path);pc_controls_load();CHECK(look_speed[1]==50);
-    pc_controls_advanced_defaults();CHECK(look_speed[0]==100 && look_speed[1]==50 && pc_stick_choice()==0);
+    row_value[0]=150;row_value[2]=3;pc_controls_advanced_defaults();CHECK(row_value[0]==100 && row_value[1]==50 && row_value[2]==0);
+    CHECK(look_speed[0]==100 && look_speed[1]==50 && pc_stick_choice()==0);
     pc_controls_load();CHECK(look_speed[0]==100 && pc_stick_choice()==0);
     memset(advanced,0,sizeof advanced);
     /* Stick deadzone: Original by default, cycles both ways, persists, resets. */

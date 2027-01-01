@@ -43,7 +43,6 @@ extern void sub_0007DBC0_gen(void);
 extern void sub_0002B6BE_gen(void);
 extern void sub_0002A089_gen(void);
 extern void sub_001D1C00_gen(void);
-extern int xbox_GetPresentInterval(void);
 extern RECOMP_TLS uint32_t g_eax, g_ecx, g_edx, g_ebx, g_esi, g_edi;
 extern RECOMP_TLS uint32_t g_ebp, g_seh_ebp;
 

@@ -2909,6 +2909,11 @@ value; +0xD8 lets it go round. Opened by `sub_00015B80` (loads the profile unles
 `0x3FA8D8` is 0), kept by `sub_00015C60`, defaults by `sub_00015B40`. Three rows
 are added under Sensitivity.
 
+**A fault of the game's own, left as it is:** Default Settings does not change
+this page. Yes (`sub_00013EB0`) closes the question, which loads the page again,
+and only then sets the defaults; Back then stores the old rows over them. The
+three added rows do take their defaults.
+
 **Look speed.** Measured at full stick: 200 degrees a second sideways, 98 up and
 down. The axes (`0x480480` to `0x48048C`) are scaled before `sub_00070810` builds
 the action, and before the mouse is added to them. At 100/100: 200 and about 210.

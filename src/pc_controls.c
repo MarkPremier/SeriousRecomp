@@ -728,7 +728,7 @@ void pc_controls_advanced_build(uint32_t screen)
 
 void pc_controls_advanced_show(void)
 {
-    if (!advanced[0] || !WORD(0x3FA8D8)) return; /* 0: back from the question about defaults, answered no */
+    if (!advanced[0]) return;
     for (int i = 0; i < ADVANCED_ROWS; ++i) {
         uint32_t args[] = {(uint32_t)(i == ADVANCED_DEADZONE ? pc_stick_choice() : look_speed[i]), 1};
         call(sub_000245DD, advanced[i], args, 2);
@@ -755,6 +755,7 @@ void pc_controls_advanced_defaults(void)
     look_speed[1] = look_original[1];
     pc_stick_set_choice(0);
     save();
+    pc_controls_advanced_show(); /* the page is back before the answer is carried out */
 }
 
 void pc_controls_look_speed(uint32_t profile)
