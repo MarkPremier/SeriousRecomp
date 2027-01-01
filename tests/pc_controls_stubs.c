@@ -32,6 +32,8 @@ void sub_001D1C00_gen(void) {}
 int pc_controls_page_sides(void) {return 0;}
 void sub_001A5D00_gen(void) {}
 void sub_00028661_gen(void) {}
+void sub_0001ACF9_gen(void) {}
+void sub_001A3590_gen(void) {}
 void sub_001A5080(void) {}
 void pc_cheats_player(void (*original)(void), void (*grant)(void)) {(void)grant;original();}
 void pc_cheats_damage(void (*original)(void)) {original();}

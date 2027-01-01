@@ -226,6 +226,46 @@ void sub_00028661(void)
     sub_00028661_gen();
 }
 
+/* Fill: drawport (this), x, y, width, height, colour. An opaque one clears a
+ * box of the screen, stretched with it. The black to both sides of the sniper's
+ * scope (sub_00175350) thus stayed at a wide screen's edges, with the level to
+ * be seen between it and the scope, which is in the middle 4:3: it goes on to
+ * the scope. */
+#define SCOPE_LEFT  0x001754AFu
+#define SCOPE_RIGHT 0x001754E0u
+extern void sub_001A3590_gen(void);
+void sub_001A3590(void)
+{
+    const uint32_t caller = GUEST32(g_esp);
+    const float wide = pc_controls_view_wide();
+    if ((caller == SCOPE_LEFT || caller == SCOPE_RIGHT) && wide > 1.001f &&
+            GUEST32(g_ecx + 8) == 0 && GUEST32(g_ecx + 0x10) == 640) {
+        int32_t left = (int32_t)GUEST32(g_esp + 4), right = left + (int32_t)GUEST32(g_esp + 12);
+        if (caller == SCOPE_LEFT) right = (int32_t)ceilf(320 + (float)(right - 320) / wide);
+        else left = (int32_t)floorf(320 + (float)(left - 320) / wide), right = 640;
+        GUEST32(g_esp + 4) = (uint32_t)left;
+        GUEST32(g_esp + 12) = (uint32_t)(right - left);
+    }
+    sub_001A3590_gen();
+}
+
+/* Where a menu entry is across the page, as it slides in or away. It starts
+ * 640 to the left or the right of its place (sub_0001AFBA, types 2 and 3),
+ * just off a 4:3 screen; a wide one showed it standing at the edges. There it
+ * starts as much further out as the screen is wider. */
+#define GADGET_X      0x14u
+#define GADGET_FROM_X 0x28u
+extern void sub_0001ACF9_gen(void);
+void sub_0001ACF9(void)
+{
+    const uint32_t from = g_ecx + GADGET_FROM_X;
+    const float start = GUESTF(from), away = start - GUESTF(g_ecx + GADGET_X), wide = pc_controls_view_wide();
+    if (wide <= 1.001f || fabsf(fabsf(away) - 640.0f) > 0.01f) { sub_0001ACF9_gen(); return; }
+    GUESTF(from) = start + away * (wide - 1.0f);
+    sub_0001ACF9_gen();
+    GUESTF(from) = start;
+}
+
 void sub_001D1C00(void)
 {
     uint32_t self = g_ecx;

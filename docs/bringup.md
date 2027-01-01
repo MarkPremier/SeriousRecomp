@@ -2846,6 +2846,20 @@ only the low byte of the fade is used. The last frame is past 255 (0x107, so
 7) and shows the briefing at full brightness, unless it falls in the 2 ms that
 make exactly 255. A fault of the game's own code, also in v0.1.9.
 
+## 2027-01-01: what reaches past the middle 4:3
+
+**Menu entries over a level wrapped to the screen's edges.** The renderer takes
+what touches the 4:3 edge for a fill and carries it on to the real one. Letters
+of an entry sliding by were cut off there and drawn again, stretched, at the far
+edge. For a title with its own wide view, one under a tenth of the screen's width
+now stays with the rest (`viewport.w` under -1, `gs_main`). Entries
+also started 640 to the side of their place, which a wide screen shows; they
+start as much further out as it is wider (`sub_0001ACF9`).
+
+**The level beside the sniper's scope.** The black to its sides is an opaque
+fill, so a clear, and that is stretched with the screen: two strips at the
+edges. They go on to the scope (`sub_001A3590`).
+
 ## 2027-01-01: a weapon wheel
 
 Off by default (`weapon_wheel`). `pc_wheel.c` is its control, `weapon_wheel.c`
