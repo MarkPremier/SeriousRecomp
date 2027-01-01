@@ -23,9 +23,10 @@ your own disc image, and the C code is generated from it on your machine.
   menus and short stretches of a few levels; multiplayer and split screen have
   not been tried. The console's room echo (a different one for each kind of
   place) is part of the native sound.
-- **From issue #6** (test build): field of view, weapon field of view, crosshairs
+- **Beta v0.2.2**: field of view, weapon field of view, crosshairs
   and their size, 1080p and 720p, typing a player's name on the keyboard, and
-  keys instead of controller buttons in the menus while a keyboard is used.
+  keys instead of controller buttons in the menus while a keyboard is used
+  ([notes](docs/releases/v0.2.2-beta.md)).
 - **Beta v0.2.1**: look speeds and controller deadzones on the game's Advanced
   Controls page, SMAA, and VSync that no longer halves the menus' frame rate
   ([notes](docs/releases/v0.2.1-beta.md)).
