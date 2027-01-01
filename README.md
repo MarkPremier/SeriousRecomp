@@ -193,8 +193,8 @@ your own disc image, and the C code is generated from it on your machine.
 ## Playing
 
 You need your own copy of Serious Sam for the original Xbox, **USA** release.
-Keep `serious_sam_recomp.exe` and `d3dcompiler_ms.dll` together in a folder and
-start the exe:
+Extract the release into a folder, keep every DLL beside
+`serious_sam_recomp.exe`, and start the exe:
 
 - Put your disc image (`.iso`, a full image of the disc, or a trimmed `.xiso`)
   beside the program, and it is extracted once into a `game` folder there
@@ -223,9 +223,10 @@ beside the program (the run before is kept as `serious_sam_log.prev.txt`).
 Please include it with any report.
 
 Validation covers the early levels and selected later-level saves; a full-game
-validation pass is still pending. Known issues include a rare freeze during
-the boot movies and an NVIDIA driver crash seen while compiling shaders with
-an empty cache. Older firing and level-loading crashes have also been reported;
+validation pass is still pending. A cause of the rare freeze during the boot
+movies was fixed in Beta v0.2.0 (16 starts of 16 passed them since). Known issues
+include an NVIDIA driver crash seen on earlier versions while compiling shaders
+with an empty cache. Older firing and level-loading crashes have also been reported;
 the specific captured combat freeze is fixed, but other cases are not all
 confirmed resolved. Please keep reporting any recurrence with the session log.
 Enemy shadows are faint or missing wherever the enemy stands in shade, as on
@@ -286,7 +287,8 @@ The runtime fixes above are local `serious-sam` commits `af664e0` (audio),
 `fd2954b` (shader caches), `bee76c6` (DSP memory ownership) and `9821b58`
 (remainder completion and SAHF flags), with the subsequent math-safety
 fixes through `0263c30`, F11 shadow diagnostics `0a3d6c6` and the stick filter
-hook `7fb790c`. For an earlier
+hook `7fb790c`. Beta v0.2.0 adds the multi-renderer toolkit, `31da685`, and
+what follows it. For an earlier
 runtime at `f5f395f`, the same changes
 are included in `patches/xboxrecomp-serious-sam-stability.patch`; apply it once
 before building if those fixes are absent:
